@@ -13,7 +13,7 @@ import kotlinx.coroutines.withContext
 private typealias PickKey = Pair<String, String>
 
 /**
- * The games of [library] Home Grid and Carousel may suggest on [day], best first: the well-loved ones ([WELL_LOVED]), then the others,
+ * The games of [library] Home may suggest on [day], best first: the well-loved ones ([WELL_LOVED]), then the others,
  * each part in the day's order and those with a cover before those without. One per title and console; no hack,
  * translation, prototype, beta, demo, homebrew, Android game or game without a core. It reads every title: built off the
  * main thread ([HomePicksCache.prepare]).

@@ -36,8 +36,8 @@ class HomeTopBlockTest {
         assertEquals(HomeKind.CONTINUE, homeKindOf(MainRow.Continue(aw, ResumeInfo(1, null))))
         assertEquals(HomeKind.PINNED, homeKindOf(MainRow.Pin(aw)))
         assertEquals(HomeKind.NEW, homeKindOf(MainRow.Shelf(aw, HomeShelf.NEW)))
-        assertEquals(HomeKind.NOT_STARTED, homeKindOf(MainRow.Shelf(aw, HomeShelf.NOT_STARTED)))
-        assertEquals(HomeKind.MOST_PLAYED, homeKindOf(MainRow.Shelf(aw, HomeShelf.MOST_PLAYED)))
+        assertEquals(HomeKind.TRY, homeKindOf(MainRow.Shelf(aw, HomeShelf.TRY)))
+        assertEquals(HomeKind.RECENT, homeKindOf(MainRow.Shelf(aw, HomeShelf.RECENT)))
         assertEquals(HomeKind.THIS_MONTH, homeKindOf(MainRow.MonthCard))
         assertEquals(HomeKind.WELCOME, homeKindOf(MainRow.PickAGame))
     }
@@ -84,14 +84,11 @@ class HomeTopBlockTest {
     @Test fun play_time_off_keeps_the_reason_without_its_time() {
         val now = 22 * 86_400_000L
         val played = GameInfo(lastPlayedAt = now - 21 * 86_400_000L, totalMs = 212 * min, ra = RaProgress(21, 60, null))
-        val most = MainRow.Shelf(aw, HomeShelf.MOST_PLAYED)
-        val pickUp = MainRow.Shelf(aw, HomeShelf.PICK_UP)
+        val recent = MainRow.Shelf(aw, HomeShelf.RECENT)
         val off = homeShownGame(played, InfoShown.ALL.copy(playTime = false))
-        assertEquals("Most played", homeReason(most, off, stats, now))
-        assertEquals("Pick up again", homeReason(pickUp, off, stats, now))
+        assertEquals("Played recently", homeReason(recent, off, stats, now))
         val on = homeShownGame(played, InfoShown.ALL)
-        assertEquals("Most played · 3h 32m", homeReason(most, on, stats, now))
-        assertEquals("Last played 3 weeks ago", homeReason(pickUp, on, stats, now))
+        assertEquals("Last played 3 weeks ago", homeReason(recent, on, stats, now))
     }
 
     // Carousel Home's one line: the reason with when, never what the card says already.
@@ -110,8 +107,7 @@ class HomeTopBlockTest {
         assertEquals("Try this one", line(MainRow.Shelf(aw, HomeShelf.TRY), of = null))
         assertEquals("Every console and collection", line(MainRow.AllGames, of = null))
         assertEquals("Other games to start with", line(MainRow.ShowOthers, of = null))
-        assertEquals("Last played 3 days ago", line(MainRow.Shelf(aw, HomeShelf.PICK_UP)))
-        assertEquals("Not started yet", line(MainRow.Shelf(aw, HomeShelf.NOT_STARTED), of = null))
+        assertEquals("Last played 3 days ago", line(MainRow.Shelf(aw, HomeShelf.RECENT)))
         // The console leads it; beside a small screen's cover the time goes, never the reason.
         val gba = "Game Boy Advance"
         assertEquals("$gba · Continue playing · 3 days ago", homeCaptionLine(resume, played, stats, now, gba).joinToString(INFO_SEPARATOR) { it.text })
@@ -123,8 +119,7 @@ class HomeTopBlockTest {
     @Test fun the_stacks_reason_is_a_games_own() {
         fun reason(row: MainRow) = homeStackReason(row, stats, 0L)
         assertEquals("Continue playing", reason(MainRow.Continue(aw, ResumeInfo(1, null))))
-        assertEquals("Pick up again", reason(MainRow.Shelf(aw, HomeShelf.PICK_UP)))
-        assertEquals("Most played", reason(MainRow.Shelf(aw, HomeShelf.MOST_PLAYED)))
+        assertEquals("Try this one", reason(MainRow.Shelf(aw, HomeShelf.TRY)))
         assertEquals("Pinned", reason(MainRow.Pin(aw)))
         assertEquals(null, reason(MainRow.MonthCard))
     }

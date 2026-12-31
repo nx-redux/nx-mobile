@@ -182,6 +182,11 @@ abstract class AppStateRig {
         onButton(NxButton.A)
     }
 
+    /** A home whose only game is a beta, never suggested: nothing to suggest, so a first run shows Pick a game. */
+    internal fun nothingToSuggest() = FakeRomsSource(mapOf(
+        "Home" to listOf("Roms"), "Home/Roms" to listOf("Game Boy (GB)"), "Home/Roms/Game Boy (GB)" to listOf("Tetris (Beta).gb"),
+    ))
+
     internal fun messyHome() = FakeRomsSource(
         dirs = mapOf(
             "M" to listOf("Roms", "Games"), "M/Roms" to listOf("Game Boy (GB)"), "M/Roms/Game Boy (GB)" to listOf("Tetris.gb"),

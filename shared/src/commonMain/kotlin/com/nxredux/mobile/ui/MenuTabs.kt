@@ -35,17 +35,14 @@ internal fun buildMenuTabs(
 }
 
 /**
- * Home's rows in [style]: the games (Grid and Carousel with the stats cards) and the pinned tools.
- * Grid: Continue, This month, the games played before ([Home.recents]), the pinned games, the suggestions
- * ([Home.tries]), the tools' group ([HOME_GROUP_MAX]) and Browse all games ([MainRow.AllGames]); before a game is played
+ * Home's rows in [style]. Its games, in every one: Continue, the games played before ([Home.recents]), the pinned
+ * games, the suggestions ([Home.tries]) and the new games ([Home.news]); before a game is played
  * [Home.picks] in Continue's place, then Show others, which [low] rows (a small screen's) have beside the big one.
- * Carousel: All games, the tools' group and This month before Continue, the nearest one LEFT or UP away, then the Grid's
- * games in their order. Neither has shelves or Most played. List and Minimal: Continue, the pinned games, the shelves, every
- * tool as a row, Browse all games. No All games beside Pick a game, whose card has the same count. This month and Most played (a
- * tablet's List and Minimal) need a last game (no stats before the first play) and [cards] (Layouts → Home stats); Most
- * played also needs its time.
- * [tv]: a tablet, whose tools are in the dock's [dockFit] places after the games, its cards chips after them (List and
- * Minimal show them only there).
+ * Round them: the Grid has This month after Continue, the tools' group ([HOME_GROUP_MAX]) and Browse all games
+ * ([MainRow.AllGames]) last; the Carousel All games, the tools' group and This month before Continue, the nearest one
+ * LEFT or UP away; List and Minimal every tool as a row, then Browse all games. No All games beside Pick a game, whose
+ * card has the same count. This month needs a last game (no stats before the first play) and [cards] (Layouts → Home stats).
+ * [tv]: a tablet, whose tools are in the dock's [dockFit] places after the games, This month and All games chips after them.
  */
 internal fun homeRows(home: Home, style: MenuStyle, cards: Boolean = true, tv: Boolean = false, dockFit: Int = 0, low: Boolean = false): List<MainRow> {
     val top = home.top.filterNot { it is MainRow.PinnedTool }
@@ -54,28 +51,25 @@ internal fun homeRows(home: Home, style: MenuStyle, cards: Boolean = true, tv: B
     val month = listOfNotNull(MainRow.MonthCard.takeIf { stats != null })
     // Home has no tab names, so every layout has this way to the other games.
     val browse = listOfNotNull(MainRow.AllGames.takeIf { home.picks.isNotEmpty() || top.firstOrNull() != MainRow.PickAGame })
-    if (homeSuggests(style)) {
-        val others = listOfNotNull(MainRow.ShowOthers.takeIf { home.morePicks })
-        val first = when {
-            home.picks.isEmpty() -> top
-            low -> home.picks.take(1) + others + home.picks.drop(1)
-            else -> home.picks + others
-        }
-        val games = home.recents + home.pins + home.tries
-        val carousel = MenuStyles.isCarousel(style)
-        return when {
-            // The tablet's Carousel has its games either side of the first, so the row opens balanced.
-            tv -> (if (carousel) homeBalanced(first + games) else first + games) + homeStripRows(tools, dockFit) + month + browse
-            carousel -> browse + homeStripRows(tools, HOME_GROUP_MAX) + month + first + games
-            else -> first + month + games + homeStripRows(tools, HOME_GROUP_MAX) + browse
-        }
+    val others = listOfNotNull(MainRow.ShowOthers.takeIf { home.morePicks })
+    val first = when {
+        home.picks.isEmpty() -> top
+        low -> home.picks.take(1) + others + home.picks.drop(1)
+        else -> home.picks + others
     }
-    return if (tv) top + home.pins + home.shelves + homeStripRows(tools, dockFit) + month + browse
-    else top + home.pins + home.shelves + tools + browse
+    val games = home.recents + home.pins + home.tries + home.news
+    val carousel = MenuStyles.isCarousel(style)
+    return when {
+        // The tablet's Carousel has its games either side of the first, so the row opens balanced.
+        tv -> (if (carousel) homeBalanced(first + games) else first + games) + homeStripRows(tools, dockFit) + month + browse
+        carousel -> browse + homeStripRows(tools, HOME_GROUP_MAX) + month + first + games
+        style == MenuStyle.GRID -> first + month + games + homeStripRows(tools, HOME_GROUP_MAX) + browse
+        else -> first + games + tools + browse
+    }
 }
 
-/** Whether Home in [style] has the games played last and suggestions ([Home.recents], [Home.tries]) in the shelves' place. */
-internal fun homeSuggests(style: MenuStyle): Boolean = style == MenuStyle.GRID || MenuStyles.isCarousel(style)
+/** Whether Home in [style] has a header of its own at the icons' height, the selected game's name: Grid and Carousel. */
+internal fun homeHeader(style: MenuStyle): Boolean = style == MenuStyle.GRID || MenuStyles.isCarousel(style)
 
 /**
  * [rows] (Continue, or what is in its place, first, then the games in order) with the games either side of the first: the 1st to

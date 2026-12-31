@@ -76,16 +76,13 @@ import com.nxredux.mobile.ui.theme.nxSelectionName
 import com.nxredux.mobile.ui.whenText
 import org.jetbrains.compose.resources.painterResource
 
-enum class HomeKind { CONTINUE, PINNED, MOST_PLAYED, NEW, NOT_STARTED, PICK_UP, THIS_MONTH, ALL_GAMES, TOOL, WELCOME, TRY, OTHERS, RECENT }
+enum class HomeKind { CONTINUE, PINNED, NEW, THIS_MONTH, ALL_GAMES, TOOL, WELCOME, TRY, OTHERS, RECENT }
 
 internal fun homeKindOf(row: MainRow): HomeKind? = when (row) {
     is MainRow.Continue -> HomeKind.CONTINUE
     is MainRow.Pin -> HomeKind.PINNED
     is MainRow.Shelf -> when (row.shelf) {
         HomeShelf.NEW -> HomeKind.NEW
-        HomeShelf.NOT_STARTED -> HomeKind.NOT_STARTED
-        HomeShelf.PICK_UP -> HomeKind.PICK_UP
-        HomeShelf.MOST_PLAYED -> HomeKind.MOST_PLAYED
         HomeShelf.TRY -> HomeKind.TRY
         HomeShelf.RECENT -> HomeKind.RECENT
     }
@@ -182,10 +179,7 @@ internal fun homeReason(row: MainRow, info: GameInfo?, stats: HomeStats, now: Lo
     is MainRow.Continue -> "Continue playing"
     is MainRow.Pin -> "Pinned"
     is MainRow.Shelf -> when (row.shelf) {
-        HomeShelf.MOST_PLAYED -> listOfNotNull("Most played", gameTime(info)).joinToString(INFO_SEPARATOR)
         HomeShelf.NEW -> row.entry.game.firstSeen?.let { "Added " + whenText(now, it).lowerFirst() } ?: HomeShelf.NEW.label
-        HomeShelf.NOT_STARTED -> "Not started yet"
-        HomeShelf.PICK_UP -> info?.lastPlayedAt?.let { "Last played " + whenText(now, it).lowerFirst() } ?: HomeShelf.PICK_UP.label
         HomeShelf.TRY -> "Try this one"
         HomeShelf.RECENT -> info?.lastPlayedAt?.let { "Last played " + whenText(now, it).lowerFirst() } ?: "Played recently"
     }
@@ -249,10 +243,7 @@ private class HomeGlyph(val path: String, val stroke: Boolean = false)
 private val GLYPHS = mapOf(
     HomeKind.CONTINUE to HomeGlyph("M8 5.5l11 6.5-11 6.5z"),
     HomeKind.PINNED to HomeGlyph("M12 16v6M8 3h8l-1.5 6 3.5 4H6l3.5-4z", stroke = true),
-    HomeKind.MOST_PLAYED to HomeGlyph("M12 22a7 7 0 0 0 7-7c0-5-5-7-6-13-3 3-8 7-8 13a7 7 0 0 0 7 7z"),
     HomeKind.NEW to HomeGlyph("M12 2l2.6 7.4L22 12l-7.4 2.6L12 22l-2.6-7.4L2 12l7.4-2.6z"),
-    HomeKind.NOT_STARTED to HomeGlyph("M12 5a7 7 0 1 0 0.01 0z", stroke = true),
-    HomeKind.PICK_UP to HomeGlyph("M4 12a8 8 0 1 0 2.4-5.7M4 4v4h4", stroke = true),
     HomeKind.RECENT to HomeGlyph("M4 12a8 8 0 1 0 2.4-5.7M4 4v4h4", stroke = true),
     HomeKind.THIS_MONTH to HomeGlyph("M12 3a9 9 0 1 0 0.01 0zM12 7v5l3 2", stroke = true),
     HomeKind.ALL_GAMES to HomeGlyph("M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z"),
@@ -478,10 +469,7 @@ internal fun homeTvStats(info: GameInfo?, signedIn: Boolean, now: Long): List<Pa
 internal val HomeKind.word: String get() = when (this) {
     HomeKind.CONTINUE -> "Continue"
     HomeKind.PINNED -> "Pinned"
-    HomeKind.MOST_PLAYED -> "Most played"
     HomeKind.NEW -> "New"
-    HomeKind.NOT_STARTED -> "Not started"
-    HomeKind.PICK_UP -> "Pick up again"
     HomeKind.THIS_MONTH -> "This month"
     HomeKind.ALL_GAMES -> "All games"
     HomeKind.TOOL -> "App"

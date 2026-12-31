@@ -127,7 +127,7 @@ private const val MINIMAL_STROKE = 1f
 /** The selected name grows by this much, from its left edge. */
 private const val MINIMAL_SELECTED_SCALE = 1.04f
 
-// A name's tag (Home's Continue, New or Not started; a game list's badge) is an [NxTagPill] after its name, its gap from
+// A name's tag (Home's Continue, New or Try this; a game list's badge) is an [NxTagPill] after its name, its gap from
 // the name's end so every name keeps its left edge; a name too long for both is cut short with an ellipsis before the
 // tag. Grey beside an outlined name, in the accent beside the selection's solid one. Centred on the name's
 // x-height ([MINIMAL_X_HEIGHT]), it does not grow with the selected name, and an unselected name's tag fades with its row.

@@ -322,8 +322,8 @@ internal class LaunchController(
     }
 
     /**
-     * A on a Minimal page (a tab, Home's too, or a game list). A game, a tool, the +N after them or a stats card opens at
-     * once, as on any other page.
+     * A on a Minimal page (a tab, Home's too, or a game list). A game, a tool, the +N after them, a stats card or
+     * Show others acts at once, as on any other page.
      * A folder (a console, a collection, Home's Pick a game) fades the other names out
      * ([minimalOpening]) and opens as they have ([MINIMAL_LEAVE_MS]) if its page still shows it: a console or collection
      * whose list is Minimal too by its name morphing into the list's title ([NavMotion.MINIMAL_FORWARD]), else sliding in;
@@ -336,7 +336,7 @@ internal class LaunchController(
         val row = minimalRow(s, index) ?: return
         val game = row !is MainRow || row is MainRow.Pin || row is MainRow.Shelf || row is MainRow.Continue
         val tool = row is MainRow.Tool || row is MainRow.PinnedTool || row is MainRow.MoreTools
-        val card = row == MainRow.MonthCard
+        val card = row == MainRow.MonthCard || row == MainRow.ShowOthers
         if (game || tool || card) {
             clearMinimalOpening()
             when (s) {

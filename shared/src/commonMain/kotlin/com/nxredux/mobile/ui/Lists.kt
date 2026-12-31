@@ -72,13 +72,12 @@ sealed interface MainRow {
         constructor(entry: Listed, shot: String?) : this(entry) { this.shot = shot }
     }
     /**
-     * Home on the large face: a game on a discovery shelf ([HomeShelf]); A launches it, as a pin. [tag]: its own badge
-     * (Most played: its play time; Pick up again: when it was last played), else none. [lead]: the suggestion in
-     * Continue's place, which Home opens on.
+     * Home: a game that is neither Continue nor pinned ([HomeShelf] says why it is there); A launches it, as a pin.
+     * [lead]: the suggestion in Continue's place, which Home opens on.
      */
-    data class Shelf(val entry: Listed, val shelf: HomeShelf, val tag: String? = null, val lead: Boolean = false) : MainRow, HomeShot {
+    data class Shelf(val entry: Listed, val shelf: HomeShelf, val lead: Boolean = false) : MainRow, HomeShot {
         override var shot: String? = null; private set
-        constructor(entry: Listed, shelf: HomeShelf, tag: String?, shot: String?) : this(entry, shelf, tag) { this.shot = shot }
+        constructor(entry: Listed, shelf: HomeShelf, shot: String?) : this(entry, shelf) { this.shot = shot }
     }
     /** One console row: the systems of one display name, in library order (see [ListSource.Console]). */
     data class System(val systems: List<SystemFolder>) : MainRow {

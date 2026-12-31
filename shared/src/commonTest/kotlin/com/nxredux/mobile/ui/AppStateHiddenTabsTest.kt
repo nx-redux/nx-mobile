@@ -263,7 +263,7 @@ class AppStateHiddenTabsTest : AppStateRig() {
     }
 
     @Test fun pick_a_game_opens_a_hidden_consoles_tab_pushed() = runTest {
-        val state = hiddenTabsState(MenuCategory.CONSOLES, settings = MemorySettings(ContentRef("Home")).apply { menuStyles = LIST_TABS + (MenuCategory.HOME to MenuStyle.LIST) })   // no recents: Home's first item is Pick a game
+        val state = hiddenTabsState(MenuCategory.CONSOLES, src = nothingToSuggest(), settings = MemorySettings(ContentRef("Home")).apply { menuStyles = LIST_TABS + (MenuCategory.HOME to MenuStyle.LIST) })   // no game to suggest: Home's first item is Pick a game
         assertEquals(MainRow.PickAGame, assertIs<Screen.Systems>(state.screen.value).rows[0])
         state.select(0); state.onButton(NxButton.A)
         assertEquals(MenuCategory.CONSOLES, state.pushedMenu().category)
@@ -294,7 +294,7 @@ class AppStateHiddenTabsTest : AppStateRig() {
     }
 
     @Test fun a_row_without_a_menu_gets_one_holding_just_the_hidden_tabs() = runTest {
-        val state = hiddenTabsState(MenuCategory.CONSOLES, settings = MemorySettings(ContentRef("Home")).apply { menuStyles = LIST_TABS + (MenuCategory.HOME to MenuStyle.LIST) })   // Home: Pick a game
+        val state = hiddenTabsState(MenuCategory.CONSOLES, src = nothingToSuggest(), settings = MemorySettings(ContentRef("Home")).apply { menuStyles = LIST_TABS + (MenuCategory.HOME to MenuStyle.LIST) })   // Home: Pick a game
         state.select(0); state.onButton(NxButton.MENU)
         val menu = assertNotNull(assertIs<Screen.Systems>(state.screen.value).menu)
         assertEquals(listOf(ContextKind.OPEN_CONSOLES), menu.items.map { it.kind })
@@ -302,7 +302,7 @@ class AppStateHiddenTabsTest : AppStateRig() {
     }
 
     @Test fun a_long_press_on_pick_a_game_with_tools_hidden_offers_tools() = runTest {
-        val state = hiddenTabsState(MenuCategory.TOOLS, settings = MemorySettings(ContentRef("Home")).apply { menuStyles = LIST_TABS + (MenuCategory.HOME to MenuStyle.LIST) })   // no recents: Home's first item is Pick a game
+        val state = hiddenTabsState(MenuCategory.TOOLS, src = nothingToSuggest(), settings = MemorySettings(ContentRef("Home")).apply { menuStyles = LIST_TABS + (MenuCategory.HOME to MenuStyle.LIST) })   // no game to suggest: Home's first item is Pick a game
         val pick = assertIs<Screen.Systems>(state.screen.value).rows.indexOf(MainRow.PickAGame)
         assertTrue(pick >= 0)
         state.openContextMenu(pick)                                           // a touch-only long press: no title, no hints needed

@@ -71,7 +71,7 @@ data class GameEntry(
     val relativeDir: String,
     val lookupDir: String = relativeDir,   // where its art and map.txt name live (a disc folder's: the folder around it)
     val subtitle: String? = null,          // Unassigned list: where the file is
-    val firstSeen: Long? = null,          // Home's New shelf ([IndexedGame.firstSeen])
+    val firstSeen: Long? = null,          // Home's new games ([IndexedGame.firstSeen])
     val hiddenCopies: List<GameRef> = emptyList(),   // extra copies hidden behind this home game ([IndexedGame.hiddenCopies])
     val badge: String? = null,            // the pill by its name ([IndexedGame.shownBadge])
     val msuSet: String? = null,           // its MSU set's kind, whose files go where it goes ([IndexedGame.badge])

@@ -152,7 +152,7 @@ fun MainMenuScreen(
     homeSynopsis: (MainRow) -> String? = { null },
     homeNow: () -> Long = { 0L },
     homeListBoxed: Boolean = false,
-    homeListBadges: Boolean = false,
+    homeBadges: Boolean = false,
     homeGridLandscape: Boolean = false,
     homeCarouselArt: CarouselArt = CarouselArt.DEFAULT,
     homeCarouselAlignment: VerticalListAlignment = VerticalListAlignment.DEFAULT,
@@ -168,7 +168,7 @@ fun MainMenuScreen(
     // top one has the name, nor pushed over the menu, where the row's title says what it is.
     val tabless = home && !dual && !screen.pushed
     // List and Minimal keep the row's room for the top icons, so a long name never scrolls under them.
-    val topRow = !(tabless && homeSuggests(style)) && shown.toggles.topRowShown(
+    val topRow = !(tabless && homeHeader(style)) && shown.toggles.topRowShown(
         words = !tabless && (mainMenuTitle(screen) != null || shown.toggles.tabWords || shown.toggles.tabName),
         touchscreen = LocalHasTouchscreen.current, small = topIconsLayoutOnly(smallScreen(), heldUpright()), kidsLock = onKidsLock != null,
         details = home && shown.toggles.detailsIcon,
@@ -180,8 +180,7 @@ fun MainMenuScreen(
         val cards = remember(rows, home, dock) { if (home) homeCards(rows, tv = dock) else HomeCards(rows.size) }
         val swipeModifier = modifier.fillMaxSize().menuTabSwipe(
             enabled = screen.tabs.size > 1 && screen.menu == null && screen.search == null && screen.layoutMenu == null && homeSheet == null,
-            // A tablet's Home is a row whatever its Orientation: a swipe scrolls it.
-            style = style, orientation = if (dock) MenuOrientation.HORIZONTAL else orientation, selection = { cards.cardOf(selection()) },
+            style = style, orientation = orientation, selection = { cards.cardOf(selection()) },
             itemCount = { cards.count },
             onTabSwipe = onTabSwipe,
         )
@@ -207,7 +206,7 @@ fun MainMenuScreen(
                         when (style) {
                             MenuStyle.LIST -> HomeListScreen(
                                 rows, selection, homeView, onSelect, onOpen, onLongPress, onHomeLayout,
-                                Modifier.weight(1f), tabMenu = tabMenu, iconsRoom = iconsRoom, layoutKey = layoutKey, artBox = homeListBoxed, badges = homeListBadges,
+                                Modifier.weight(1f), tabMenu = tabMenu, iconsRoom = iconsRoom, layoutKey = layoutKey, artBox = homeListBoxed, badges = homeBadges,
                             )
                             MenuStyle.CAROUSEL, MenuStyle.BACKDROP -> HomeCarouselScreen(
                                 rows, selection, homeView, homeHeld, onSelect = onSelect, onOpen = onOpen,
@@ -219,7 +218,7 @@ fun MainMenuScreen(
                             MenuStyle.MINIMAL -> HomeMinimalScreen(
                                 rows, selection, homeView, onSelect, onOpen, onLongPress, onHint,
                                 minimalSelected, onHomeLayout, modifier = Modifier.weight(1f).zIndex(-1f),
-                                leaving = minimalOpening != null, iconsRoom = iconsRoom, layoutKey = layoutKey,
+                                leaving = minimalOpening != null, iconsRoom = iconsRoom, layoutKey = layoutKey, badges = homeBadges,
                             )
                             MenuStyle.GRID -> HomeGridScreen(
                                 rows, selection, homeView, homeHeld, onSelect = onSelect, onOpen = onOpen, onLongPress = onLongPress,
@@ -282,7 +281,7 @@ fun MainMenuScreen(
                 val netplayNow by remember(canNetplay) { derivedStateOf { canNetplay() } }
                 val resumeNow by remember(canResume) { derivedStateOf { canResume() } }
                 remember(currentRow, resumeNow, screen.category, style, tabMenu, shown.netplayHint, netplayNow, canSearch, hasTopIcons, onPanel != null, panelLabel, screen.pushed, homeShown) {
-                    mainMenuHints(currentRow, screen.category, tabMenu, shown.netplayHint && netplayNow, canSearch, hasTopIcons, details = panelLabel.takeIf { home && onPanel != null }, pushed = screen.pushed, homeShown = homeShown, homeOpens = home && homeSuggests(style), resumes = resumeNow)
+                    mainMenuHints(currentRow, screen.category, tabMenu, shown.netplayHint && netplayNow, canSearch, hasTopIcons, details = panelLabel.takeIf { home && onPanel != null }, pushed = screen.pushed, homeShown = homeShown, homeOpens = home && homeHeader(style), resumes = resumeNow)
                 }
             }
             if (!tabless) MenuTopRow(words.labels, words.selected, onWord, title, onTabMenu, topIcons.size)

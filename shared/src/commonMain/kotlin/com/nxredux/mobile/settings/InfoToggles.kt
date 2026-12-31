@@ -31,7 +31,7 @@ enum class TitleElement(val label: String) { CONSOLE("Console"), NAME("Name"), C
  * game list (the selected game's name, the place) and the Games tab's console over the game, it listing every console.
  */
 enum class TitlePage(val elements: List<TitleElement>) {
-    // Home's selected row's name and its game's console; no count (its rows are shelves, not a list counted through).
+    // Home's selected row's name and its game's console; no count (its rows are no list counted through).
     HOME(listOf(TitleElement.CONSOLE, TitleElement.NAME)),
     GAMES(listOf(TitleElement.CONSOLE, TitleElement.NAME, TitleElement.COUNT)),
     CONSOLES(listOf(TitleElement.NAME, TitleElement.COUNT)),

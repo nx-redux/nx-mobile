@@ -22,6 +22,11 @@ class FallbackBooleanTest {
         assertFalse(prefs(emptyMap()).booleanOrFallback("new", "old"))
     }
 
+    @Test fun withNeitherKeyTheDefaultHolds() {
+        assertTrue(prefs(emptyMap()).booleanOrFallback("new", "old", default = true))
+        assertFalse(prefs(mapOf("old" to false)).booleanOrFallback("new", "old", default = true))
+    }
+
     @Test fun aWrittenKeyStandsAlone() {
         assertFalse(prefs(mapOf("new" to false, "old" to true)).booleanOrFallback("new", "old"))
         assertTrue(prefs(mapOf("new" to true, "old" to false)).booleanOrFallback("new", "old"))

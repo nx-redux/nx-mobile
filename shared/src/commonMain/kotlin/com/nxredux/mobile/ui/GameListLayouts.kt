@@ -51,7 +51,7 @@ data class GameListLook(
             MenuCategory.HOME -> GameListLook(
                 MenuStyles.styleOf(s.menuStyles, category), MenuStyles.orientationOf(s.menuOrientations, category),
                 s.homeCarouselAlignment, s.homeCarouselArt, s.homeGridArt, s.homeCarouselBackdrop, s.homeListArt,
-                s.offeredCarouselArts(s.homeCarouselArt), s.offeredListArts(s.homeListArt), s.homeListBadges,
+                s.offeredCarouselArts(s.homeCarouselArt), s.offeredListArts(s.homeListArt), s.homeBadges,
             )
             else -> GameListLook(
                 MenuStyles.styleOf(s.menuStyles, category), MenuStyles.orientationOf(s.menuOrientations, category),
@@ -62,7 +62,7 @@ data class GameListLook(
 
 /**
  * Capability flags for a page's Layout panel: whether its Carousel can turn vertically, whether vertical
- * offers left/right alignment, and whether art type, backdrop and (Home's List) badge rows apply.
+ * offers left/right alignment, and whether art type, backdrop and (Home's List and Minimal) badge rows apply.
  */
 data class PageLayoutSpec(
     val canTurn: Boolean = false,
@@ -82,8 +82,8 @@ data class PageLayoutSpec(
             if (hasBackdrop) add(LayoutSection.BACKDROP)
         } else if (hasArt && (style == MenuStyle.GRID || style == MenuStyle.LIST)) {
             add(LayoutSection.ART)
-            if (hasBadges && style == MenuStyle.LIST) add(LayoutSection.BADGES)
         }
+        if (hasBadges && (style == MenuStyle.LIST || style == MenuStyle.MINIMAL)) add(LayoutSection.BADGES)
     }
 
     fun shows(item: LayoutPanelItem, style: MenuStyle, dual: Boolean): Boolean =

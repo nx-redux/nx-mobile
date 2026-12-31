@@ -73,8 +73,6 @@ class HomeControllerTest {
         override fun homeStyle() = style
         override fun clockNow() = 0L
         override fun raSignedIn() = false
-        override fun resolveOne(path: String): Listed? = null
-        override fun shelvesFor(inputs: HomeInputs) = emptyList<Pair<HomeShelf, List<Listed>>>()
         override fun rebuildHomeTab() {}
         override fun refreshResume() {}
         override fun switchTab(step: Int) { switched += step }

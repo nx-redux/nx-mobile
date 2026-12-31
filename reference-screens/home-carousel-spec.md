@@ -173,5 +173,10 @@ Where the app differs from the proposal above, the app is right:
   instead of being cut.
 - **List and Minimal Home** have no tab names either, and keep the room under the icons. Their rows end with the pinned
   apps, then `Browse all games`. List draws the Carousel's vignettes over its picture, and the names fade by themselves.
-- **Show badge** (List Home, off by default) brings back the tags after the names.
+- **Show badge** (List and Minimal Home, one setting, off by default) brings back the tags after the names. Continue's
+  always shows.
+- **Last played:** every layout has the two games played before Continue's right after it, then the pinned games.
+- **New games:** up to three found in the last 30 days follow the suggestions in every layout, once a game was played and
+  never one already on Home. `Game suggestions` and `New` in Layouts → Home hide them.
+- **First run** in List and Minimal: three suggestions, `Show others`, the pinned apps, then `Browse all games`.
 - **`Most played`** is gone from every layout; the tablet dock holds the apps, `This month` and `All games`.

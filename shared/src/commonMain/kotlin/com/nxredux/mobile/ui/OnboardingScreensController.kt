@@ -97,6 +97,8 @@ internal interface OnboardingHost {
     fun navStep(motion: NavMotion)
     fun gameListLayout(): Pair<MenuStyle, MenuOrientation>
     fun gameListTurns(style: MenuStyle): Boolean
+    /** Every Carousel only runs across ([AppState.carouselAcross]). */
+    fun carouselAcross(): Boolean
     fun systems(): List<SystemFolder>
     /** The artwork screens; null on a platform without artwork. */
     fun artwork(): ArtworkScreenController?
@@ -334,6 +336,11 @@ internal class OnboardingScreensController(
         if (portrait == padPortrait && controller == padController) return
         padPortrait = portrait
         padController = controller
+        refreshPage()
+    }
+
+    /** The page showing again with the rows that apply now. */
+    fun refreshPage() {
         // The page republishes for its step count; a sign-in prompt keeps its typing (the count catches up on the next page).
         val s = screen.value as? Screen.Onboarding ?: return
         if (onboarding.step != null && !s.prompt) showOnboarding(selection.value.index)
@@ -536,7 +543,7 @@ internal class OnboardingScreensController(
         val category = ONBOARDING_TAB_STEPS[step]
         return listOfNotNull(
             if (category == null) SettingsKind.GAME_LIST_STYLE else SettingsKind.MENU_STYLE,
-            SettingsKind.MENU_ORIENTATION.takeIf { category != null && MenuStyles.tabTurns(category) && MenuStyles.styleOf(s.menuStyles, category) == MenuStyle.CAROUSEL },
+            SettingsKind.MENU_ORIENTATION.takeIf { category != null && !host.carouselAcross() && MenuStyles.tabTurns(category) && MenuStyles.styleOf(s.menuStyles, category) == MenuStyle.CAROUSEL },
             SettingsKind.GAME_LIST_ORIENTATION.takeIf { category == null && host.gameListTurns(host.gameListLayout().first) },
             SettingsKind.CAROUSEL_ART.takeIf { category == null && gameListCarousel() },
             SettingsKind.GRID_ART.takeIf { category == null && host.gameListLayout().first == MenuStyle.GRID },

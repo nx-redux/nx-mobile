@@ -6,6 +6,7 @@ import com.nxredux.mobile.gametime.LocalCalendar
 import com.nxredux.mobile.library.path
 import com.nxredux.mobile.settings.MenuCategory
 import com.nxredux.mobile.settings.MenuStyle
+import com.nxredux.mobile.settings.MenuStyles
 import com.nxredux.mobile.tryOr
 import com.nxredux.mobile.ui.components.ListSelection
 import com.nxredux.mobile.ui.layouts.HomeCarouselMove
@@ -48,8 +49,8 @@ private const val HOME_BUILDS_KEPT = 8
 private data class HomeBuild(val rows: List<MainRow>, val view: HomeView)
 
 /**
- * What [Home] was built from (to rebuild it with new stats or a new frame, no I/O): [recent] are recent.txt's paths, for
- * Not started; [recents] the games played before [last], newest first; [shots] the hidden save states' frames by game path ([HomeShot]), for the pins and the shelves.
+ * What [Home] was built from (to rebuild it with new stats or a new frame, no I/O): [recent] are recent.txt's paths,
+ * never suggested; [recents] the games played before [last], newest first; [shots] the hidden save states' frames by game path ([HomeShot]), for the games on Home.
  */
 internal data class HomeInputs(
     val last: MainRow.Continue?, val games: List<Listed>, val tools: List<ToolRow>, val recent: Set<String>,
@@ -88,22 +89,18 @@ internal interface HomeHost {
     fun raSignedIn(): Boolean
     /** The home folder the library shown was scanned from; play time is kept in it. */
     fun libraryHome(): String? = null
-    /** [path] against the library (no SAF call): the most played game's name. */
-    fun resolveOne(path: String): Listed?
-    /** Home's shelves for [inputs] now ([AppState]'s shelvesFor). */
-    fun shelvesFor(inputs: HomeInputs): List<Pair<HomeShelf, List<Listed>>>
-    /** Home Grid's and Carousel's suggestions for [inputs], best first ([HomePicks]): no game played or on Home. */
+    /** The games found last, newest first ([homeNewGames]); none while Layouts → New hides them. */
+    fun newGames(): List<Listed> = emptyList()
+    /** Home's suggestions for [inputs], best first ([HomePicks]): no game played or on Home. */
     fun picks(inputs: HomeInputs): List<Listed> = emptyList()
-    /** Layouts → Game suggestions: Home Grid and Carousel suggest games once one was played. */
+    /** Layouts → Game suggestions: Home suggests games once one was played. */
     fun suggestions(): Boolean = true
-    /** A shelf game's own badge ([MainRow.Shelf.tag]): Most played's play time, Pick up again's last played; null for the rest. */
-    fun shelfTag(shelf: HomeShelf, game: Listed): String? = null
     /** The Home tab rebuilt from what it was last built from (new stats). */
     fun rebuildHomeTab()
     fun refreshResume()
     /** The tab [step] away. */
     fun switchTab(step: Int)
-    /** Layouts → Home stats: the This month and Most played cards show. */
+    /** Layouts → Home stats: the This month card shows. */
     fun homeCards(): Boolean = true
     /** Carousel Home stood on end (Layouts → Home → Orientation: Vertical). */
     fun homeVertical(): Boolean = false
@@ -151,17 +148,15 @@ internal class HomeController(
     private fun homeFrameNow(): HomeFrame = homeFrame ?: HOME_STAND_IN
 
     /**
-     * Home from its [inputs]: with its shelves ([HomeHost.shelvesFor]), up to [HOME_SHELF_LIST_MAX] games each, but the Grid
-     * and the Carousel with none: the games played last and suggestions ([withPicks]) instead.
+     * Home from its [inputs]: the last game, the ones before it, the pins, suggestions
+     * ([withPicks]) and, once a game was played, the new games no other row has.
      */
     fun homeFor(inputs: HomeInputs): Home {
         val (last, games, tools) = inputs
-        if (homeSuggests(host.homeStyle())) {
-            val built = buildHome(last, games, tools, homeStats, shot = { inputs.shots[it.game.path] }, recents = inputs.recents.take(HOME_RECENTS - 1))
-            return withPicks(built, inputs)
-        }
-        val shelves = host.shelvesFor(inputs).map { (shelf, games) -> shelf to games.take(HOME_SHELF_LIST_MAX) }
-        return buildHome(last, games, tools, homeStats, shelves, tag = host::shelfTag, shot = { inputs.shots[it.game.path] })
+        val built = withPicks(buildHome(last, games, tools, homeStats, shot = { inputs.shots[it.game.path] }, recents = inputs.recents.take(HOME_RECENTS - 1)), inputs)
+        if (last == null) return built
+        val shown = (built.top + built.recents + built.pins + built.tries).mapNotNullTo(HashSet()) { it.listed()?.game?.path }
+        return built.copy(news = host.newGames().filterNot { it.game.path in shown }.take(HOME_NEW).map { MainRow.Shelf(it, HomeShelf.NEW, inputs.shots[it.game.path]) })
     }
 
     /** How often Show others was pressed: each press turns to the next suggestions. */
@@ -171,8 +166,8 @@ internal class HomeController(
     fun showOtherPicks() { picksRound++; host.rebuildHomeTab() }
 
     /**
-     * [built] with suggestions: a page of them on a fresh install, and on the Carousel, whose row has room beside the pins,
-     * whenever no game was played; else [HOME_TRIES] at the end ([HomeHost.suggestions]), the first of them the big one
+     * [built] with suggestions: a page of them on a fresh install, and on every Home but the Grid whenever no game
+     * was played; else [HOME_TRIES] at the end ([HomeHost.suggestions]), the first of them the big one
      * while no game was played.
      */
     private fun withPicks(built: Home, inputs: HomeInputs): Home {
@@ -182,7 +177,7 @@ internal class HomeController(
         fun rows(games: List<Listed>) = games.map { MainRow.Shelf(it, HomeShelf.TRY) }
         val grid = host.homeStyle() == MenuStyle.GRID
         if (built.freshInstall || first && !grid) {
-            val count = homeUnits(homeFrameNow().copy(homeGrid = grid)).let { if (grid) homePickCount(it) else carouselPickCount(it) }
+            val count = homeUnits(homeFrameNow().copy(homeGrid = grid)).let { if (grid) homePickCount(it) else firstPickCount(it, MenuStyles.isCarousel(host.homeStyle())) }
             return built.copy(picks = rows(picksOnTurn(all, picksRound, count)).leading(), morePicks = all.size > count)
         }
         val big = if (first) 1 else 0
@@ -234,7 +229,7 @@ internal class HomeController(
 
     /**
      * Recomputes Home's stats on [AppDeps.compute]: over the calendar month so far (from local 00:00 on the 1st,
-     * [LocalCalendar.monthStart]), the play time and most played game, then the achievements unlocked in it over the
+     * [LocalCalendar.monthStart]), the play time, then the achievements unlocked in it over the
      * games played in it. The previous values stay on Home's strip until the result replaces them. One computation at a
      * time: asked for while one runs, it runs once more when that one ends.
      */

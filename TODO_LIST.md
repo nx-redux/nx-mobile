@@ -21,17 +21,20 @@ Changed:
 - MENU + SELECT in a game opens the Game Switcher, now a row of cards: B goes back to the game, A on another card
   switches to that one where it was left. A controller's MENU opens the in-game menu as it is let go. The switcher's List
   layout is gone, and Layouts → Game Switcher with it.
-- Home's Grid is simpler: a big Continue, This month, your last games, your pinned games, three games to try (Layouts →
-  Home → Game suggestions), your apps and Browse all games, with no tab names and no shelves. A new library opens on
-  games to start with, and Show others for more.
+- Home's Grid is simpler: a big Continue, This month, your last games, your pinned games, your apps and Browse all games,
+  with no tab names.
+- Every Home layout has your last three games, your pinned games, three to try and up to three new ones (Layouts → Home →
+  Game suggestions, New). Not started, Most played and Pick up again are gone. A new library opens on games to start with,
+  and Show others for more. Game suggestions starts hidden for anyone who hid Not started.
 - Pinned apps and tools sit with your games on Home, large enough to tap: a group of four in the Grid and beside
   Continue in the Carousel, rows in List and Minimal; past four, the last square opens the rest. Tablets keep their dock.
 - Carousel: a game's text is shorter and in order. Horizontal, three lines: console, name, and when you played or why it
   is there. Vertical: the game, its description, then your play; a small screen leaves the description out.
 - Home's Carousel is simpler too: no tab names, All games, your apps and This month before Continue, then your last
-  games, your pinned games and games to try, with no shelves. A new library opens on games to start with.
+  games, your pinned games, games to try and new ones.
 - Home as a List or Minimal has no tab names, and Browse all games comes last, after your apps. L1 / R1 still switch tabs.
-- Home's List shows only the names; Continue, New and play time badges are back with Layouts → Home → Show badge.
+- Home as a List or Minimal has a badge on Continue alone; Recent, Try this, New and App are back with Layouts → Home → Show badge.
+- On a tablet or an unfolded phone every Carousel runs across: Vertical is offered on small screens only.
 - Home's Most played card is gone. Game Tracker still has the month's most played games.
 - Save and Load touch buttons are off by default: set them in Controls → Shortcuts.
 - First setup makes the NXRedux folder itself on the storage picked; Bring your saves opens on Skip.
@@ -215,7 +218,7 @@ Unit-tested; the library's return after a restart was checked by #451's author o
       without the screen going off (perf build: a debug one starts too slowly).
 - [ ] Home on the phone, a ROM folder on a card: Rescan with the card out, then put it in on the main menu, and again with
       a game list open.
-- [ ] The same restart, and the card taken out and put back while the app runs: Home's New shelf and All games' newest
+- [ ] The same restart, and the card taken out and put back while the app runs: Home's new games and All games' newest
       are as before. Games already dated wrongly by 0.9.0 stay in New until 30 days after that date.
 
 ## Home Grid redesign (feat/home-grid-unified): checks and docs owed
@@ -239,12 +242,15 @@ Stills only: the motion was not looked at.
 - [ ] Scrolling and swiping: the Carousel's shades at both ends, and List's and Minimal's names fading under the icons and
       over the hints; the other pages with the same fade (it now follows a change at either end).
 - [ ] A vertical Carousel on touch: a sideways swipe changes the tab.
-- [ ] A new library: Show others brings other games and keeps the selection in place.
+- [ ] A new library: Show others brings other games and keeps the selection in place, in every layout.
+- [ ] Layouts → Home: Game suggestions and New each hide and show their games in every layout.
+- [ ] The Fold, folded and unfolded with Settings → Layouts open and on a console's list: Orientation leaves and comes back,
+      and a vertical Carousel runs across while unfolded.
 - [ ] Two screens: Home as a Carousel, a List and Minimal, the details on the top screen.
 - [ ] A real tablet and the Fold: All games in the dock in List and Minimal, by touch and with a controller.
 - [ ] A long console name in a vertical Carousel wraps and is not cut.
-- [ ] Docs: Home's page (the Carousel's order, no tab names, Most played gone), Layouts → Home (Show badge) and the
-      pictures of Home as a Carousel, List and Minimal.
+- [ ] Docs: Home's page (the Carousel's order, no tab names, Most played gone), Layouts → Home (Show badge, Game
+      suggestions, New) and the pictures of Home as a Carousel, List and Minimal.
 
 ## Pinned tools with the games, Carousel text (feat/pinned-tools-group): checks and docs owed
 

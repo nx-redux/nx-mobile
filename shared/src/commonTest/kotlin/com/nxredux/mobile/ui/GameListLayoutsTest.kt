@@ -48,8 +48,8 @@ class GameListLayoutsTest {
             }
         }
         assertEquals(LayoutSection.entries - LayoutSection.BADGES, game.sections(MenuStyle.CAROUSEL, dual = false))
-        // Home's List alone has the badge switch.
-        for (style in MenuStyle.entries) assertEquals(style == MenuStyle.LIST, LayoutSection.BADGES in PageLayoutSpec.HOME.sections(style), "$style")
+        // Home's List and Minimal alone have the badge switch.
+        for (style in MenuStyle.entries) assertEquals(style == MenuStyle.LIST || style == MenuStyle.MINIMAL, LayoutSection.BADGES in PageLayoutSpec.HOME.sections(style), "$style")
         assertEquals(listOf(LayoutSection.LAYOUT, LayoutSection.ART, LayoutSection.BACKDROP), game.sections(MenuStyle.CAROUSEL, dual = true))
         assertTrue(game.shows(item(LayoutSection.BACKDROP, 0), MenuStyle.CAROUSEL, dual = true))
         assertFalse(game.shows(item(LayoutSection.BACKDROP, 0), MenuStyle.GRID, dual = false))

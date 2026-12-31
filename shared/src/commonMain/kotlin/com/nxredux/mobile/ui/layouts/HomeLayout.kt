@@ -4,8 +4,8 @@ import androidx.compose.runtime.compositionLocalOf
 import com.nxredux.mobile.ui.components.MENU_TAB_ROW_HEIGHT
 import com.nxredux.mobile.ui.components.PAGE_INSET_TOUCH
 
-/** Home's discovery shelves, in page order, with their labels; [RECENT] and [TRY]: Home Grid's games played last and its suggestions. */
-enum class HomeShelf(val label: String) { NEW("New"), NOT_STARTED("Not started"), PICK_UP("Pick up again"), MOST_PLAYED("Most played"), TRY("Try this"), RECENT("Recent") }
+/** Why a game that is neither Continue nor pinned is on Home, with its label: played before the last one, suggested, or found lately. */
+enum class HomeShelf(val label: String) { RECENT("Recent"), TRY("Try this"), NEW("New") }
 
 internal fun homeInsetStart(f: HomeFrame): Float = f.insetStart ?: PAGE_INSET_TOUCH
 
