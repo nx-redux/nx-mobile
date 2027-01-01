@@ -124,6 +124,7 @@ Fixed:
   the screen went off and on: it comes back as soon as the card is ready. Games in a ROM folder on a card do too.
 - Netplay: fewer games drift apart, mostly N64, PlayStation and arcade; Sega CD backup memory goes along with the save.
 - GBA and Game Boy links: leaving from the open menu tells the other player at once.
+- Pokémon Union Room: a finished trade no longer ends with "Communication error".
 - Sega CD on Genesis Plus GX with RAM Cart Size off no longer closes the game.
 - Doom: a save from another version is refused; it closed the game. PC Engine and PlayStation states load in more cases.
 - Home's This month and Most played cards follow a change of home folder at once.
@@ -135,13 +136,16 @@ Fixed:
 ## Netplay version 3 with the handheld (fix/netplay-protocol-3): checks and docs owed
 
 Released together with the handheld's next version: an older side is refused. Unit-tested. Checked on the Nova with a Smart
-Pro S and a Brick (2027-01-01): SNES, arcade (Metal Slug), N64 (Mario Kart 64) and Sega CD in step; the question on different
-game files, each side joining; an older peer refused both ways; Crystal to the trade counter; a GBA link left from the menu.
+Pro S and a Brick (2027-01-01): SNES, arcade (Metal Slug), N64 (Mario Kart 64), PlayStation on both cores and Sega CD in
+step, with the host's backup memory at the joiner; the question on different game files and on another BIOS, each side
+joining; an older peer refused both ways; Crystal to the trade counter; two-player Tetris started by either side, linked
+again within a minute; Emerald Union Room trades on gpSP, each side hosting, and on mGBA, the Brick hosting; a GBA link
+left from the menu.
 
-- [ ] A phone hosting Sega CD on Genesis Plus GX for a handheld: the joiner sees the host's backup memory (only the offer
-      was checked).
-- [ ] PlayStation with a handheld, on both cores.
-- [ ] A different BIOS: the question names it.
+- [ ] nx-redux needs our gpSP patch `010` (gpSP and `gba_wifi_link`): without it a handheld that joined can end a Union
+      Room trade with "Communication error". Seen twice on the phone before the patch; once only one side had saved it.
+- [ ] A GB / GBA link writes the save only when the menu opens, the app is left or the game quits: an app that is killed
+      right after a trade loses it on this side alone. The handheld writes within seconds of the game's own save.
 - [ ] Two phones: one Wi-Fi session and one over the cable.
 - [ ] The website's netplay page: both devices need the update, and the question about different files.
 
@@ -393,14 +397,6 @@ a quit with it open leaves the file and the resume point as they are.
       under the question.
 - [ ] melonDS DS, RACE and FBNeo: whether their states hold the save was not read from their sources.
 - [ ] Docs: Save states page, one paragraph on the question. The handheld gets the same question (nx-redux).
-
-## Link core fixes (fix/core-link-fixes): checks owed
-
-nx-redux #423's fixes in the shared link code (gpSP, mGBA, Gambatte). Host tests only.
-
-- [ ] nx-redux's Gambatte patch has no address reuse either: a host that links again within a minute should fail there too.
-- [ ] nx-redux needs our Gambatte patch `004`: with a Brick, two-player Tetris started by the phone's player stops at an
-      empty playfield (an old build did against a new one on the Mac, 2026-12-28).
 
 ## PPSSPP 2.0.1 save states: owed on the handheld
 
@@ -781,7 +777,6 @@ Still owed:
 
 - [ ] RA: revoke/sign out mid-game, unlock, sign in, sync → the unlock arrives; quit right after an unlock → no toast during the quit.
 - [ ] Merge a split console in the home summary → play time follows the games. (Nova 2026-11-22: not run, every game is in the read-only SD extra.)
-- [ ] gpSP Wireless Adapter phone↔Brick (Union Room trade), phone host then Brick host; patched phone with an older Brick build still connects.
 - [ ] A game from a picked file still opens.
 
 ## Dual screen: an app on each screen
