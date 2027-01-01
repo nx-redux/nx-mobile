@@ -126,6 +126,9 @@ class SaveStates(private val root: File, private val paths: NxPaths) {
 
     fun writeAutoThumb(bitmap: Bitmap, place: PicturePlace?) = writePicture(NxPaths.AUTO_SLOT, pngBytes(bitmap), place)
 
+    /** Leaves the auto resume state without a picture: the one there is an older state's. */
+    fun dropAutoThumb() = dropPicture(NxPaths.AUTO_SLOT)
+
     /** Deletes the auto resume state and its thumbnail: a launch with the pointer on it then boots fresh. */
     fun dropAuto() {
         keepRefusedAuto()

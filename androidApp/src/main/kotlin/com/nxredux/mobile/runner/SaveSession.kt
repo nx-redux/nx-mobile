@@ -220,8 +220,18 @@ internal class SaveSession(
         val ss = saveStates ?: return
         val ok = autoWriteOk ?: return
         autoWriter.execute {
-            if (ok.get()) runCatching { ss.writeAutoThumb(picture.bitmap, picture.place) }.onFailure { NxLog.w(TAG_LOG, "auto-resume thumb on stop failed", it) }
+            if (ok.get()) writeAutoPicture(ss, picture)
         }
+    }
+
+    /**
+     * [picture] for the auto state just written (on [autoWriter], after it: a failed state keeps its own picture). None, or
+     * one that cannot be written, leaves the state without: the last state's would show a moment it does not resume.
+     */
+    private fun writeAutoPicture(ss: SaveStates, picture: SavedPicture?) {
+        val drawn = picture != null && runCatching { ss.writeAutoThumb(picture.bitmap, picture.place) }
+            .onFailure { NxLog.w(TAG_LOG, "auto-resume thumb failed", it) }.isSuccess
+        if (!drawn) runCatching { ss.dropAutoThumb() }.onFailure { NxLog.w(TAG_LOG, "dropping the auto-resume thumb failed", it) }
     }
 
     /**
@@ -296,6 +306,7 @@ internal class SaveSession(
         }
         if (!queued) { stopSerializes.decrementAndGet(); return }
         autoWrittenOnStop = true
+        val pictureHere = homeThumb != null
         val ok = AtomicBoolean(false).also { autoWriteOk = it }
         val failed = AtomicBoolean(false).also { autoWriteFailed = it }
         autoWriter.execute {
@@ -313,6 +324,8 @@ internal class SaveSession(
                 ok.set(true)   // the state is replaced: its thumb must follow even if the slot pointer fails
                 lastResumePoint = NxPaths.AUTO_SLOT
             }.onFailure { failed.set(true); NxLog.e(TAG_LOG, "auto-resume state on stop failed", it) }
+            // The picture may never come (a quick return drops it, the process may be killed): then none, not the last state's.
+            if (ok.get() && !pictureHere) writeAutoPicture(ss, null)
             if (ok.get()) runCatching { ss.markAuto(onlyIfNotManual = true) }
                 .onFailure { NxLog.e(TAG_LOG, "auto-resume slot pointer on stop failed", it) }
             runCatching { lastSlotCache = ss.lastSlot() }   // the pointer may name slot 9 (shown as slot 1)
@@ -433,8 +446,8 @@ internal class SaveSession(
                     val bytes = host.speed.aroundState { view.serializeState() }
                     check(bytes.isNotEmpty()) { "core returned no state" }
                     autoWriter.submit {
-                        if (picture != null) ss.writeAutoThumb(picture.bitmap, picture.place)
                         ss.writeAuto(bytes)
+                        writeAutoPicture(ss, picture)
                         ss.markAuto(onlyIfNotManual = false)
                         lastResumePoint = NxPaths.AUTO_SLOT
                     }.get()
@@ -464,8 +477,7 @@ internal class SaveSession(
                     autoWriter.submit {
                         ss.writeAuto(bytes)
                         lastResumePoint = NxPaths.AUTO_SLOT
-                        // After the state: a failed write leaves the last resume point with its own picture.
-                        if (picture != null) runCatching { ss.writeAutoThumb(picture.bitmap, picture.place) }.onFailure { NxLog.w(TAG_LOG, "auto-resume thumb failed", it) }
+                        writeAutoPicture(ss, picture)
                         ss.markAuto(onlyIfNotManual = false)
                         lastSlotCache = ss.lastSlot()
                     }.get()
@@ -532,8 +544,8 @@ internal class SaveSession(
                             // On [autoWriter], as every slot-9 write: behind a queued Home write (older, same files), and
                             // nothing queued later can land between the thumb, the state and the pointer.
                             autoWriter.submit {
-                                if (picture != null) ss.writeAutoThumb(picture.bitmap, picture.place)
                                 ss.writeAuto(bytes.getOrThrow())
+                                writeAutoPicture(ss, picture)
                                 ss.markAuto(onlyIfNotManual = !chosen)
                             }.get()
                             true

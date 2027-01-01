@@ -8,6 +8,10 @@ import kotlin.random.Random
  * Writes via a sibling temp file + rename, so a crash or kill never leaves a half-written file. The temp
  * name is unique per call ([uniqueTempName], ending in [suffix]), so concurrent writers of one file don't
  * share it: the last rename wins. The temp file is removed when the write or the rename fails.
+ *
+ * The date is set again after the rename: on Android 13's shared storage a file renamed over another keeps the replaced
+ * one's date, and Device Sync (`--update`) then takes the new file for the old one. This process may still be shown the
+ * right date, so it is set without asking.
  */
 fun File.writeAtomically(bytes: ByteArray, suffix: String = ".tmp") {
     val dir = parentFile
@@ -18,6 +22,7 @@ fun File.writeAtomically(bytes: ByteArray, suffix: String = ".tmp") {
     try {
         tmp.outputStream().use { it.write(bytes); it.fd.sync() }
         if (!tmp.renameTo(this)) throw IOException("rename failed: $path")
+        setLastModified(System.currentTimeMillis())
     } catch (e: Throwable) {
         tmp.delete()
         throw e
@@ -57,8 +62,7 @@ fun File.deleteStaleTempSiblings(suffix: String, now: Long = System.currentTimeM
 
 /**
  * A stamp that changes when the file is rewritten, for an image ref's version ([com.nxredux.mobile.storage.FileRefs.versioned]):
- * the modification time and the size together. A save state's screenshot (`.bmp`) renamed over the old one on shared storage
- * can still show the old modification time to another reader (seen from adb on a Retroid Pocket Nova, Android 13, while the
- * writing process saw the new one); two screenshots of different frames all but never have the same size.
+ * the modification time and the size together. A file renamed over another can keep the replaced one's date on shared storage
+ * ([writeAtomically]); two screenshots of different frames all but never have the same size.
  */
 fun File.contentStamp(): Long = lastModified() xor (length() shl 24)
