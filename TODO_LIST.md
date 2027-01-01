@@ -35,6 +35,7 @@ Changed:
 - Home as a List or Minimal has no tab names, and Browse all games comes last, after your apps. L1 / R1 still switch tabs.
 - Home as a List or Minimal has a badge on Continue alone; Recent, Try this, New and App are back with Layouts → Home → Show badge.
 - On a tablet or an unfolded phone every Carousel runs across: Vertical is offered on small screens only.
+- Home's This month, pinned apps and All games cards are dark grey in the Grid and the Carousel, no longer black.
 - Home's Most played card is gone. Game Tracker still has the month's most played games.
 - Save and Load touch buttons are off by default: set them in Controls → Shortcuts.
 - First setup makes the NXRedux folder itself on the storage picked; Bring your saves opens on Skip.

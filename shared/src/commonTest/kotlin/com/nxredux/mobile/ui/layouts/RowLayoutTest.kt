@@ -76,21 +76,18 @@ class RowLayoutTest {
         assertEquals(100f - GRID_RING_ROOM, short.itemH, 0.01f); assertEquals(330f * short.itemH / 130f, short.itemW, 0.01f)
     }
 
-    @Test fun carouselNeighboursShrinkDarkenAndFadeOutBeyondThree() {
+    @Test fun carouselNeighboursShrinkAndFadeOutBeyondThree() {
         val g = rowGeometry(RowStyle.CAROUSEL, false, 358f)
         val centre = rowItem(RowStyle.CAROUSEL, 0f, g)
-        assertEquals(0f, centre.dx); assertEquals(1f, centre.scale); assertEquals(0f, centre.dim); assertTrue(centre.visible)
+        assertEquals(0f, centre.dx); assertEquals(1f, centre.scale); assertTrue(centre.visible)
         val one = rowItem(RowStyle.CAROUSEL, 1f, g)
         assertEquals(0.62f, one.scale, 0.001f)
         assertEquals(g.itemW / 2 + g.gap + g.itemW * g.scale / 2, one.dx, 0.01f)
-        assertEquals(0.60f, one.dim, 0.001f)                                      // 0.45 + 0.15
         val two = rowItem(RowStyle.CAROUSEL, -2f, g)
         assertEquals(-(one.dx + g.itemW * g.scale + g.gap), two.dx, 0.01f)
-        assertEquals(0.75f, two.dim, 0.001f)
-        assertEquals(0.85f, rowItem(RowStyle.CAROUSEL, 3f, g).dim, 0.001f)        // capped
         assertEquals(1f, rowItem(RowStyle.CAROUSEL, 3f, g).alpha)
         val fading = rowItem(RowStyle.CAROUSEL, 3.5f, g)                          // three to four: fades out, no pop
-        assertTrue(fading.visible); assertEquals(0.5f, fading.alpha, 0.001f); assertEquals(0.85f, fading.dim, 0.001f)
+        assertTrue(fading.visible); assertEquals(0.5f, fading.alpha, 0.001f)
         assertFalse(rowItem(RowStyle.CAROUSEL, 4f, g).visible)
         val half = rowItem(RowStyle.CAROUSEL, 0.5f, g)                            // mid-slide: halfway everything
         assertEquals(0.81f, half.scale, 0.001f)
@@ -105,7 +102,6 @@ class RowLayoutTest {
         assertEquals(0.26f, rowItem(RowStyle.BACKDROP, 3f, g).alpha, 0.001f)
         assertEquals(0.13f, rowItem(RowStyle.BACKDROP, 3.5f, g).alpha, 0.001f)
         assertFalse(rowItem(RowStyle.BACKDROP, 4f, g).visible)
-        assertEquals(0f, rowItem(RowStyle.BACKDROP, 1f, g).dim)                  // Backdrop fades, it doesn't darken
     }
 
     @Test fun windowIsTheIndicesUnderFourStepsAway() {

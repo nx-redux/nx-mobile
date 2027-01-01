@@ -94,7 +94,8 @@ The rules are in three layers, each adding to the one above:
     inside the tile; the tile's name or glyph may take the accent (the App Drawer, Kids Mode, a save slot);
   - a picture's ground, where there is no picture or it does not fill the tile: #121212 ([nxTileGround]); the art
     panel's tiles, on a panel of that colour, keep #1A1A1A. A tile with no picture of its own (a logo, a tool, a stat
-    card) stays on the page's black.
+    card) stays on the page's black; Home's (This month, the pinned tools, All games, Show others) are #161616
+    (`cardGround`), so they read as cards beside the covers. The tablet's dock has no ground.
 - Not tiles, each keeping its own frame: a Carousel card (14 corners, a black plate, a 2 edge of the ink at 8%, no
   ring: its place and size are the selection, [NxMenuTile]) and List Home's Pick a game card drawn like it (alone on the page; with a pinned tool or a shelf under it, a plain row); Carousel
   Home's stat cards (the hairline, no ring, below); a Layouts

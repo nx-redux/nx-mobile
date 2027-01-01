@@ -52,7 +52,6 @@ import com.nxredux.mobile.ui.theme.LocalNxColors
 import com.nxredux.mobile.ui.theme.LocalNxFont
 import com.nxredux.mobile.ui.theme.NxMotion
 import com.nxredux.mobile.ui.theme.NxTextSizes
-import com.nxredux.mobile.ui.theme.nxHighlight
 import org.jetbrains.compose.resources.DrawableResource
 import org.jetbrains.compose.resources.painterResource
 import kotlin.math.abs
@@ -71,7 +70,6 @@ private const val APP_ICON_SHARE = 0.5f      // an Android game tile's app icon,
  * One Carousel card (a game list's and Home's), clipped to its rounded shape; [lit] is the selection. A game's picture
  * is in colour when lit and grey otherwise ([nxDrain], where [LocalDrainGrey] says so), with a subtle edge that keeps
  * its rounded shape off a dark ground; a game with no picture shows its name. The caption sits outside the card.
- * A [GridTile.Collection] is the plain plate under a card Home draws itself.
  * Not a tile ([nxTileFrame]): its place and size in the row are the selection, so it takes no ring, and keeps its
  * black plate and its own edge ([NX_DRAIN_EDGE]).
  */
@@ -83,12 +81,7 @@ internal fun NxMenuTile(tile: GridTile, lit: Boolean, modifier: Modifier = Modif
     Box(modifier.clip(shape).then(edge)) {
         when (tile) {
             is GridTile.Game -> GameTile(tile, lit)
-            is GridTile.Collection -> {
-                // Unlit: the black tile with a 1 dp inset edge. Lit: its own accent fill.
-                val plate = if (lit) Modifier.background(nxHighlight()) else Modifier.tilePlate(colors.background, colors.inkEdge)
-                Box(Modifier.fillMaxSize().then(plate))
-            }
-            is GridTile.Logo, is GridTile.Tool -> Unit   // the main menu's own tiles, never a card row's
+            is GridTile.Collection, is GridTile.Logo, is GridTile.Tool -> Unit   // the main menu's own tiles, never a card row's
         }
     }
 }

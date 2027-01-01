@@ -22,7 +22,6 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.util.VelocityTracker
 import com.nxredux.mobile.ui.components.ditheredVerticalGradient
 import com.nxredux.mobile.ui.consolesLabel
-import com.nxredux.mobile.ui.games.BROWSE_ALL_GAMES
 import com.nxredux.mobile.ui.games.HomeActionBar
 import com.nxredux.mobile.ui.games.HomeActionCard
 import com.nxredux.mobile.ui.games.HomeKind
@@ -30,7 +29,7 @@ import com.nxredux.mobile.ui.games.SHOW_OTHERS
 import com.nxredux.mobile.ui.games.firstGenre
 import com.nxredux.mobile.ui.games.groupedGames
 import com.nxredux.mobile.ui.games.homeGridFacts
-import com.nxredux.mobile.ui.games.homeGridName
+import com.nxredux.mobile.ui.games.homeDetailsName
 import com.nxredux.mobile.ui.games.homeNameLine
 import com.nxredux.mobile.ui.menuTopWordsEnd
 import com.nxredux.mobile.ui.theme.NxMotion
@@ -141,12 +140,13 @@ internal fun HomeGridScreen(
                         MainRow.MonthCard -> view.strip?.let { HomeMonthCard(it, ctx.monthCells, lit, at) }
                         MainRow.ShowOthers -> HomeActionCard(row, SHOW_OTHERS, "Swap picks", lit, at)
                         MainRow.AllGames -> {
+                            val name = homeTopName(row)
                             val games = groupedGames(view.libraryGames)
                             val library = "$games on ${consolesLabel(view.libraryConsoles)}"
                             when {
-                                c.units <= homeTileUnits(u) -> HomeActionCard(row, "Browse all", games, lit, at)
-                                plan.height(c) < HOME_ACTION_CARD_MIN_H -> HomeActionBar(row, BROWSE_ALL_GAMES, library, lit, at)
-                                else -> HomeActionCard(row, BROWSE_ALL_GAMES, library, lit, at)
+                                c.units <= homeTileUnits(u) -> HomeActionCard(row, name, games, lit, at)
+                                plan.height(c) < HOME_ACTION_CARD_MIN_H -> HomeActionBar(row, name, library, lit, at)
+                                else -> HomeActionCard(row, name, library, lit, at)
                             }
                         }
                         else -> Unit
@@ -258,7 +258,7 @@ internal fun HomeTvDetails(
     val game = row is MainRow.Continue || row is MainRow.Pin || row is MainRow.Shelf
     val line = if (game) homeTvLine(facts.console, stored(row)) else listOfNotNull(facts.console, facts.time).plus(facts.extra).joinToString(" · ")
     TvDetailsBlock(
-        u, name = if (u.homeGrid) homeGridName(row) else homeTopName(row), line = line,
+        u, name = homeDetailsName(row), line = line,
         synopsis = if (game) firstParagraph(synopsisOf(stored(row)))?.let(::breakAfterHyphens) else null,
         stats = if (game) homeTvStats(gameInfo(row), signedIn, now()) else null, centred = centred,
         badge = homeTopBadge(row),
@@ -338,7 +338,7 @@ private fun HomeGridDetails(
         Modifier.homeNameLine(u, u.insetStart.dp, menuTopWordsEnd(icons, u.insetEnd.dp)),
         contentAlignment = Alignment.CenterStart,
     ) {
-        HomeNameOverReason(homeGridName(row), facts, nameShown = title.name, badge = homeTopBadge(row))
+        HomeNameOverReason(homeDetailsName(row), facts, nameShown = title.name, badge = homeTopBadge(row))
     }
 }
 

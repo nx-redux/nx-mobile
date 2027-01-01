@@ -275,9 +275,6 @@ internal data class LeftCarouselPlace(
 
     fun alpha(d: Float): Float = if (visible(d)) 1f else 0f
 
-    /** The black layer over an item: none on the selection, the side cards' one darkness on all of them. */
-    fun dim(d: Float): Float = 0.6f * min(kotlin.math.abs(d), 1f)
-
     /** Steps out an item can show: one past the first whose left edge is past the body's right edge. */
     val reach: Float get() {
         var n = 1

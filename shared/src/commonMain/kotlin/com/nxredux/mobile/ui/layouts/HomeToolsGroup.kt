@@ -73,7 +73,7 @@ internal fun homeGroupEntry(tools: Int, button: NxButton, right: Boolean): Int {
 
 /**
  * The pinned tools' group in one card's box ([modifier]'s): Home's [rows] in [group] as two lines of two, [gap]
- * apart, filling it, a square each where the box is square, on the page's black over any Backdrop picture. A place past the last tool stays empty.
+ * apart, filling it, a square each where the box is square, on the cards' grey over any Backdrop picture. A place past the last tool stays empty.
  */
 @Composable
 internal fun HomeToolsGroup(
@@ -81,7 +81,7 @@ internal fun HomeToolsGroup(
     onSelect: (Int) -> Unit, onOpen: (Int) -> Unit, onLongPress: ((Int) -> Unit)?, modifier: Modifier,
     gap: Dp = HOME_GAP.dp,
 ) {
-    val ground = LocalNxColors.current.background
+    val ground = LocalNxColors.current.cardGround
     BoxWithConstraints(modifier) {
         val w = (maxWidth - gap) / 2
         val h = (maxHeight - gap) / 2

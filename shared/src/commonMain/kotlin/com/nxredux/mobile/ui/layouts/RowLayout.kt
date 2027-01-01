@@ -167,13 +167,12 @@ private fun rowRestDx(g: RowGeometry, k: Int, i: Int, widths: FloatArray): Float
 internal const val TOOL_LONGEST_EM = 12 * 0.62f
 
 /** One item of the row at [distance] (index − animated position) from the selection. */
-internal data class RowItem(val dx: Float, val scale: Float, val dim: Float, val alpha: Float, val visible: Boolean)
+internal data class RowItem(val dx: Float, val scale: Float, val alpha: Float, val visible: Boolean)
 
 /**
  * The item at [distance]: its centre's offset from the selection's ([RowGeometry.restDx]), its scale (1 at the centre,
- * [RowGeometry.scale] one step out, tapering on by [RowGeometry.sideScale]), and how it recedes: Carousel darkens (a black layer 0.45 + 0.15 × d, at most
- * 0.85), Backdrop fades (0.5 one step out, −0.12 per step, never below 0.2). Between three and four steps it fades
- * out (Carousel's tile alpha 4 − d at the capped dim, Backdrop's alpha 0.26 × (4 − d)), so nothing pops; from four
+ * [RowGeometry.scale] one step out, tapering on by [RowGeometry.sideScale]), and how it recedes: Backdrop fades (0.5 one step out, −0.12 per step, never below 0.2). Between three and four steps it fades
+ * out (Carousel's tile alpha 4 − d, Backdrop's alpha 0.26 × (4 − d)), so nothing pops; from four
  * steps on it is hidden. A row given a longer [reach] (a game list's: [carouselReach]) keeps its items to it instead,
  * fading over its last step, past the screen's edges.
  */
@@ -184,10 +183,7 @@ internal fun rowItem(style: RowStyle, distance: Float, g: RowGeometry, reach: Fl
     val dx = sign * g.restDx(d)
     val scale = g.sideScale(d)
     return when (style) {
-        RowStyle.CAROUSEL -> {
-            val dim = if (d <= 1f) 0.60f * t else min(0.85f, 0.45f + 0.15f * d)
-            RowItem(dx, scale, dim, alpha = if (d <= reach - 1f) 1f else reach - d, visible = d < reach)
-        }
+        RowStyle.CAROUSEL -> RowItem(dx, scale, alpha = if (d <= reach - 1f) 1f else reach - d, visible = d < reach)
         RowStyle.BACKDROP -> {
             fun receded(at: Float) = max(0.2f, 0.5f - 0.12f * (at - 1f))
             val alpha = when {
@@ -195,7 +191,7 @@ internal fun rowItem(style: RowStyle, distance: Float, g: RowGeometry, reach: Fl
                 d <= reach - 1f -> receded(d)
                 else -> receded(reach - 1f) * (reach - d)
             }
-            RowItem(dx, scale, dim = 0f, alpha = alpha, visible = d < reach)
+            RowItem(dx, scale, alpha = alpha, visible = d < reach)
         }
     }
 }
