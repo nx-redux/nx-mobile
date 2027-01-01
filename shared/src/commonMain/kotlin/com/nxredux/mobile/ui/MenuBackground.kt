@@ -16,8 +16,8 @@ sealed interface MenuBackground {
      */
     data class Picture(val url: String) : MenuBackground
     /**
-     * List Home: the selected game ([entry]), its picture as a game list's List shows it (Layouts → List art); [shot], its
-     * hidden save state's frame ([HomeShot]), in place of its screenshot.
+     * List Home: the selected game ([entry]), its picture as a game list's List shows it (Layouts → List art); [shot],
+     * Continue's save frame ([continueFrame]), in place of its screenshot.
      */
     data class Game(val entry: Listed, val shot: String? = null) : MenuBackground
     /** Carousel Consoles on Background: the console's bg.png ([url]), drawn as the Backdrop game list's picture. */
@@ -70,8 +70,8 @@ internal fun menuBackground(
 /** List Home's background: the selected game's, as a game list's List shows it; plain for Pick a game or a pinned tool. */
 private fun listHomeBackground(row: MainRow?): MenuBackground = when (row) {
     is MainRow.Continue -> MenuBackground.Game(row.entry, continueFrame(row))
-    is MainRow.Pin -> MenuBackground.Game(row.entry, row.shot)
-    is MainRow.Shelf -> MenuBackground.Game(row.entry, row.shot)
+    is MainRow.Pin -> MenuBackground.Game(row.entry)
+    is MainRow.Shelf -> MenuBackground.Game(row.entry)
     else -> MenuBackground.Plain
 }
 

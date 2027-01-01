@@ -101,7 +101,7 @@ private fun gameTile(e: Listed, title: String) =
 internal fun abstractArtFor(e: Listed): String =
     e.appId?.let(::abstractAppArtUrl) ?: abstractArtUrl(e.system.tag, e.game.fileName)
 
-/** Continue's resume frame: the hidden save state's (Save & Quit's, [HomeShot]), else the resume slot's screenshot. */
+/** Continue's resume frame: the hidden save state's (Save & Quit's, [MainRow.Continue.shot]), else the resume slot's screenshot. */
 internal fun continueFrame(row: MainRow.Continue): String? = row.shot ?: row.resume.previewPath
 
 /**

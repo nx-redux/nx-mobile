@@ -171,7 +171,7 @@ internal fun HomeCarouselScreen(
         val stats = ctx.stats
         val mode = LocalUnselectedArt.current
         val portrait = ctx.frame.portrait
-        val mosaic = remember(view.newest, portrait) { view.newest.map { gamePictures(it, null, portrait) } }
+        val mosaic = remember(view.newest, portrait) { view.newest.map { gamePictures(it, portrait) } }
         val longPress = onLongPress?.let { lp -> remember(rows, lp, tabMenu) { { i: Int -> if (homeCarouselMenu(rows.getOrNull(i), tabMenu)) lp(i) } } }
         val onTool = remember(items) { { items.getOrNull(focus())?.let(::homeStripRow) == true } }
         val title = remember(items) { { items.getOrNull(focus())?.let { homeDetailsName(it) } } }

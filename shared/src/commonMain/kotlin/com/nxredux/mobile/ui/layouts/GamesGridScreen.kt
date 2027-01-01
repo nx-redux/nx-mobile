@@ -137,7 +137,7 @@ internal fun GamesGridScreen(
             val entry = entries[i]
             val tint = homeArtTint(mode, lit, focused)
             if (art == GridArt.LANDSCAPE) LandscapeGameTile(entry, lit, tint, at)
-            else HomeGameTile(remember(entry, portrait) { gameTilePictures(entry, null, portrait) }, lit, tint, instant = false, modifier = at)
+            else HomeGameTile(remember(entry, portrait) { gameTilePictures(entry, portrait) }, lit, tint, instant = false, modifier = at)
         }
         if (tv) entries.getOrNull(selection())?.let { TabletGameDetails(it, tablet, u) }
         else GamesTopBlock(entries, selection, line, place, u, console, nameShown, consoleShown)

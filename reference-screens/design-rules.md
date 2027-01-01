@@ -526,6 +526,7 @@ The rest of this part is the Games tab's grid, and Home Grid's where 3.0 says no
   card 200 wide or more), 17 and 12 (150 or more), 16 and 11, 14 and 10 whose text fits, the last two with "80 games"
   alone. A card too short for both lines (a phone's Vertical Carousel of Landscape art) has the count alone. The sizes
   ignore the system font scale, as the card cannot grow.
+- Continue alone shows its save's frame; every other game shows its art by the Art type, with its fallbacks.
 - **Art type** (Home's own, [AppSettings.homeGridArt], in Home's Layout panel and Layouts → Home): Square art (the
   default), each game 2 × 2 of its square art; Landscape art, each game 4 × 2 (two squares and their gap wide) of its
   landscape art, else its hero, else its screenshot, as the game lists' landscape Grid. The stat cards go 4 × 2 too
