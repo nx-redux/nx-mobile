@@ -124,7 +124,7 @@ class GameListHintsTest {
         val gba = SystemFolder("Game Boy Advance", "GBA", null, emptyList(), null, null, "Game Boy Advance (GBA)", false)
         val game = Listed(gba, GameEntry(ContentRef("r"), "G.gba", "G", folder = ContentRef("f"), sourceId = "home", relativeDir = "Roms/GBA"))
         fun a(row: MainRow, resumes: Boolean = false) =
-            mainMenuHints(row, MenuCategory.HOME, tabMenu = false, netplay = false, canSearch = true, hasTopIcons = true, homeGrid = true, resumes = resumes).first { it.button == NxButton.A }.label
+            mainMenuHints(row, MenuCategory.HOME, tabMenu = false, netplay = false, canSearch = true, hasTopIcons = true, homeOpens = true, resumes = resumes).first { it.button == NxButton.A }.label
         for (row in listOf(MainRow.Continue(game, ResumeInfo.NONE), MainRow.Pin(game), MainRow.Shelf(game, HomeShelf.RECENT))) {
             assertEquals("Play", a(row)); assertEquals("Resume", a(row, resumes = true))
         }

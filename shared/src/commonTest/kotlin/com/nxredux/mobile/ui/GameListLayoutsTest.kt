@@ -32,7 +32,7 @@ class GameListLayoutsTest {
     ) = GameListLook(style, orientation, alignment, art, grid, backdrop)
 
     @Test fun page_layout_specs_map_each_category() {
-        assertEquals(PageLayoutSpec.GAME_LIST, PageLayoutSpec.of(MenuCategory.HOME))
+        assertEquals(PageLayoutSpec.HOME, PageLayoutSpec.of(MenuCategory.HOME))
         assertEquals(PageLayoutSpec.GAME_LIST, PageLayoutSpec.of(MenuCategory.GAMES))
         assertEquals(PageLayoutSpec.CONSOLES, PageLayoutSpec.of(MenuCategory.CONSOLES))
         assertEquals(PageLayoutSpec.PLAIN, PageLayoutSpec.of(MenuCategory.COLLECTIONS))
@@ -47,7 +47,9 @@ class GameListLayoutsTest {
                 assertEquals(listOf(LayoutSection.LAYOUT, LayoutSection.ART), game.sections(style, dual), "$style $dual")
             }
         }
-        assertEquals(LayoutSection.entries, game.sections(MenuStyle.CAROUSEL, dual = false))
+        assertEquals(LayoutSection.entries - LayoutSection.BADGES, game.sections(MenuStyle.CAROUSEL, dual = false))
+        // Home's List and Minimal alone have the badge switch.
+        for (style in MenuStyle.entries) assertEquals(style == MenuStyle.LIST || style == MenuStyle.MINIMAL, LayoutSection.BADGES in PageLayoutSpec.HOME.sections(style), "$style")
         assertEquals(listOf(LayoutSection.LAYOUT, LayoutSection.ART, LayoutSection.BACKDROP), game.sections(MenuStyle.CAROUSEL, dual = true))
         assertTrue(game.shows(item(LayoutSection.BACKDROP, 0), MenuStyle.CAROUSEL, dual = true))
         assertFalse(game.shows(item(LayoutSection.BACKDROP, 0), MenuStyle.GRID, dual = false))

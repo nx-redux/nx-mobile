@@ -119,7 +119,7 @@ data class IndexedGame(
     /** An extra-folder copy's folder name, shown under the name when a rule-named copy with the same name lives in another folder; null otherwise (a home copy, and Unassigned, which shows [dir]). */
     val subtitle: String? = null,
     /**
-     * When the library first listed this game (epoch ms), for Home's New shelf: the previous index's date
+     * When the library first listed this game (epoch ms), for Home's new games: the previous index's date
      * for the same (source, dir, file), else the file's date, else the scan's time ([withFirstSeen]). Null with no clock.
      */
     val firstSeen: Long? = null,

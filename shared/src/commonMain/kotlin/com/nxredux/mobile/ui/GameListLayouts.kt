@@ -27,7 +27,10 @@ val GameListLayout.glyph: LayoutGlyphSpec
         },
     )
 
-enum class LayoutSection(val label: String) { LAYOUT("Layout"), ORIENTATION("Orientation"), ART("Art type"), BACKDROP("Backdrop") }
+enum class LayoutSection(val label: String) { LAYOUT("Layout"), ORIENTATION("Orientation"), ART("Art type"), BACKDROP("Backdrop"), BADGES(SHOW_BADGE) }
+
+/** List Home's badge switch, in its Layout panel and in Settings. */
+internal const val SHOW_BADGE = "Show badge"
 
 data class LayoutPanelItem(val section: LayoutSection, val index: Int = 0)
 
@@ -37,6 +40,7 @@ data class GameListLook(
     val art: CarouselArt = CarouselArt.DEFAULT, val gridArt: GridArt = GridArt.DEFAULT,
     val backdrop: Boolean = true, val listArt: GameListArt = GameListArt.DEFAULT,
     val arts: List<CarouselArt> = CarouselArt.entries, val listArts: List<GameListArt> = GameListArt.entries,
+    val badges: Boolean = false,
 ) {
     companion object {
         fun of(s: AppSettings, category: MenuCategory? = null): GameListLook = when (category) {
@@ -47,7 +51,7 @@ data class GameListLook(
             MenuCategory.HOME -> GameListLook(
                 MenuStyles.styleOf(s.menuStyles, category), MenuStyles.orientationOf(s.menuOrientations, category),
                 s.homeCarouselAlignment, s.homeCarouselArt, s.homeGridArt, s.homeCarouselBackdrop, s.homeListArt,
-                s.offeredCarouselArts(s.homeCarouselArt), s.offeredListArts(s.homeListArt),
+                s.offeredCarouselArts(s.homeCarouselArt), s.offeredListArts(s.homeListArt), s.homeBadges,
             )
             else -> GameListLook(
                 MenuStyles.styleOf(s.menuStyles, category), MenuStyles.orientationOf(s.menuOrientations, category),
@@ -58,13 +62,14 @@ data class GameListLook(
 
 /**
  * Capability flags for a page's Layout panel: whether its Carousel can turn vertically, whether vertical
- * offers left/right alignment, and whether art type and backdrop rows apply.
+ * offers left/right alignment, and whether art type, backdrop and (Home's List and Minimal) badge rows apply.
  */
 data class PageLayoutSpec(
     val canTurn: Boolean = false,
     val hasAlignment: Boolean = false,
     val hasArt: Boolean = false,
     val hasBackdrop: Boolean = false,
+    val hasBadges: Boolean = false,
 ) {
     val orientations: List<GameListLayout>
         get() = if (hasAlignment) GameListLayouts.orientations else MenuTabLayouts.orientations
@@ -78,6 +83,7 @@ data class PageLayoutSpec(
         } else if (hasArt && (style == MenuStyle.GRID || style == MenuStyle.LIST)) {
             add(LayoutSection.ART)
         }
+        if (hasBadges && (style == MenuStyle.LIST || style == MenuStyle.MINIMAL)) add(LayoutSection.BADGES)
     }
 
     fun shows(item: LayoutPanelItem, style: MenuStyle, dual: Boolean): Boolean =
@@ -101,7 +107,7 @@ data class PageLayoutSpec(
             MenuStyle.LIST -> look.listArts.map { it.label }
             else -> look.arts.map { it.label }
         }
-        LayoutSection.BACKDROP -> listOf("On", "Off")
+        LayoutSection.BACKDROP, LayoutSection.BADGES -> listOf("On", "Off")
     }
 
     fun inUse(section: LayoutSection, look: GameListLook): Int = when (section) {
@@ -113,6 +119,7 @@ data class PageLayoutSpec(
             else -> look.arts.indexOf(look.art).coerceAtLeast(0)
         }
         LayoutSection.BACKDROP -> if (look.backdrop) 0 else 1
+        LayoutSection.BADGES -> if (look.badges) 0 else 1
     }
 
     fun stepped(section: LayoutSection, look: GameListLook, delta: Int): Int =
@@ -120,11 +127,13 @@ data class PageLayoutSpec(
 
     companion object {
         val GAME_LIST = PageLayoutSpec(canTurn = true, hasAlignment = true, hasArt = true, hasBackdrop = true)
+        val HOME = GAME_LIST.copy(hasBadges = true)
         val CONSOLES = PageLayoutSpec(canTurn = true)
         val PLAIN = PageLayoutSpec()
 
         fun of(category: MenuCategory): PageLayoutSpec = when (category) {
-            MenuCategory.HOME, MenuCategory.GAMES -> GAME_LIST
+            MenuCategory.HOME -> HOME
+            MenuCategory.GAMES -> GAME_LIST
             MenuCategory.CONSOLES -> CONSOLES
             else -> PLAIN
         }

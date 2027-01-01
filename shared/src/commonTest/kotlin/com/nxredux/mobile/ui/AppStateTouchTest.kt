@@ -383,7 +383,7 @@ class AppStateTouchTest : AppStateRig() {
         state.load()
         state.openSettings(SettingsSection.LAYOUT_HOME)
         val rows = assertIs<Screen.Settings>(state.screen.value).rows
-        val shelf = rows.indexOfFirst { it.kind == SettingsKind.SHELF_SHOWN && it.shelf == HomeShelf.NOT_STARTED }   // a List's: the Grid has no shelves
+        val shelf = rows.indexOfFirst { it.kind == SettingsKind.SHELF_SHOWN && it.shelf == HomeShelf.NEW }
         val touch = touchRowAt(state, shelf)
         assertTrue(touch.info.isNotBlank()); assertFalse(nxShowsInfo(touch, state.settingInfoTruncated.value))   // fits: no icon, no X Info
         state.settingEvent(NxSettingEvent.Info(shelf))                            // the long press

@@ -296,4 +296,32 @@ class LeftCarouselPlaceTest {
         assertEquals(LEFT_NAME_LINES, p.nameLines)
         assertTrue(p.side >= LEFT_MIX_SIDE_MIN - 1e-4f)
     }
+
+    // Carousel Home's row: a lower card further in, so the card before it shows between it and the page's edge.
+    @Test fun aPeekKeepsRoomForTheCardBefore() {
+        val p = leftCarouselPlace(268f, smallW, cutOutKindAspect(CarouselArt.BOX3D), inset, nameH, rowH, share = LEFT_CUTOUT_SHARE, peek = true)
+        assertEquals(LEFT_PEEK_CARD_H, p.selH, 0.01f)
+        assertFalse(p.under)
+        val widths = FloatArray(3) { p.selW }
+        assertTrue(p.cutOutVisible(0, 1f, widths))
+        assertTrue(p.cutOutLeft(0, 1f, widths) + p.selW * p.side > LEFT_BEFORE_ROOM)
+    }
+
+    // A wide card there has its caption nearer the card, and the room over and under the two is even once the drop is off.
+    @Test fun aPeeksWideCardKeepsItsCaptionNear() {
+        fun at(peek: Boolean) = leftCarouselPlace(268f, smallW, cutOutKindAspect(CarouselArt.WHEEL), inset, nameH, rowH, share = LEFT_CUTOUT_SHARE, peek = peek)
+        fun gap(p: LeftCarouselPlace) = p.captionTop - p.selBottom - LEFT_UNDER_NAME_GAP
+        val p = at(true)
+        assertTrue(p.under)
+        assertTrue(gap(p) < gap(at(false)))
+        val foot = 268f - (p.captionTop + nameH + 3f + rowH) - LEFT_UNDER_BOTTOM
+        val drop = LEFT_PEEK_DROP - LEFT_UNDER_BOTTOM
+        assertEquals(p.selTop - LEFT_CARD_MARGIN - drop, foot + drop, 0.01f)
+        assertEquals(smallW - (p.left + p.selW), p.left, 0.01f)   // in the middle, its caption at its left edge
+        assertEquals(p.left, p.captionLeft)
+        // The console in the info line, or over the name: the same card.
+        val over = leftCarouselPlace(268f, smallW, cutOutKindAspect(CarouselArt.WHEEL), inset, nameH, rowH, share = LEFT_CUTOUT_SHARE, overH = rowH + STACK_CAPTION_GAP.value, peek = true)
+        assertEquals(over.selH, p.selH, 0.01f)
+        assertTrue(foot > -LEFT_UNDER_BOTTOM)   // the caption still ends in its box
+    }
 }

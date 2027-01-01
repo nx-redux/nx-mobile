@@ -17,15 +17,13 @@ sealed interface TopContent {
 /** The main menu on the second display: which content the top screen shows, from the screen and the bottom's highlight. */
 object DualMenu {
     /**
-     * [index]: the bottom screen's highlighted index ([AppState.selection]). [mostPlayed]: Home's Most played card's game
-     * ([HomeView.top]): the card shows its details, as a game row does.
+     * [index]: the bottom screen's highlighted index ([AppState.selection]).
      */
-    fun top(screen: Screen, index: Int, mostPlayed: Listed? = null): TopContent = when {
+    fun top(screen: Screen, index: Int): TopContent = when {
         isKidsScreen(screen) -> TopContent.Backdrop   // Kids Mode's tiles and PIN: nothing game-related up there
         screen is Screen.Games -> screen.entries.getOrNull(index)?.let(TopContent::GameDetails) ?: TopContent.Backdrop
         screen is Screen.Systems -> when (val row = screen.rows.getOrNull(index)) {
             is MainRow.Pin, is MainRow.Shelf, is MainRow.Continue -> row.listed()?.let(TopContent::GameDetails) ?: TopContent.Backdrop
-            MainRow.MostPlayedCard -> mostPlayed?.let(TopContent::GameDetails) ?: TopContent.Backdrop
             is MainRow.System -> TopContent.ConsoleStats(row.systems)
             is MainRow.Collection -> TopContent.CollectionStats(row.name)
             else -> TopContent.Backdrop
@@ -40,14 +38,13 @@ object DualMenu {
      * nearest-first (+1, -1, +2, -2, ...), for background prefetching queued after the selected game.
      */
     fun browseNeighbors(
-        screen: Screen, index: Int, radius: Int = 2, mostPlayed: Listed? = null, include: (Listed) -> Boolean = { true },
+        screen: Screen, index: Int, radius: Int = 2, include: (Listed) -> Boolean = { true },
     ): List<Listed> {
         if (radius <= 0 || isKidsScreen(screen)) return emptyList()
         fun gameAt(i: Int): Listed? = when (screen) {
             is Screen.Games -> screen.entries.getOrNull(i)
             is Screen.Systems -> when (val row = screen.rows.getOrNull(i)) {
                 is MainRow.Pin, is MainRow.Shelf, is MainRow.Continue -> row.listed()
-                MainRow.MostPlayedCard -> mostPlayed
                 else -> null
             }
             is Screen.Switcher -> screen.entries.getOrNull(i)?.let { Listed(it.system, it.game) }

@@ -61,13 +61,6 @@ class DualMenuTest {
         assertEquals(TopContent.Backdrop, DualMenu.top(Screen.Switcher(emptyList(), 0), 0))
     }
 
-    // Home's Most played card shows its game's details, as a game row does; without that game, the backdrop.
-    @Test fun the_most_played_card_shows_its_games_details() {
-        val home = systems(MainRow.MostPlayedCard)
-        assertEquals(TopContent.GameDetails(listed), DualMenu.top(home, 0, mostPlayed = listed))
-        assertEquals(TopContent.Backdrop, DualMenu.top(home, 0))
-    }
-
     @Test fun browse_neighbors_returns_two_before_and_two_after_nearest_first() {
         val entries = (0..6).map { i ->
             Listed(system, GameEntry(ContentRef("r/g$i.rom"), "g$i.rom", "G$i", folder = ContentRef("f"), sourceId = "home", relativeDir = "Roms/x"))

@@ -986,10 +986,11 @@ private fun BoxScope.LeftCutOutRow(
     val inset = nxPageInset()
     val art = games.firstOrNull()?.art ?: CarouselArt.BOX3D
     val overH = captionOverRoom(rowH)
-    val place = remember(area, bodyW, art, inset.start, inset.end, nameH, rowH, overH) {
+    val peek = LocalLeftCarouselPeek.current
+    val place = remember(area, bodyW, art, peek, inset.start, inset.end, nameH, rowH, overH) {
         if (art == CarouselArt.MIX) {
-            leftCarouselPlace(area, bodyW, cutOutKindAspect(art), inset.start.value, nameH, rowH, inset.end.value, sideMin = LEFT_MIX_SIDE_MIN, overH = overH)
-        } else leftCarouselPlace(area, bodyW, cutOutKindAspect(art), inset.start.value, nameH, rowH, inset.end.value, LEFT_CUTOUT_SHARE, overH = overH)
+            leftCarouselPlace(area, bodyW, cutOutKindAspect(art), inset.start.value, nameH, rowH, inset.end.value, sideMin = LEFT_MIX_SIDE_MIN, overH = overH, peek = peek)
+        } else leftCarouselPlace(area, bodyW, cutOutKindAspect(art), inset.start.value, nameH, rowH, inset.end.value, LEFT_CUTOUT_SHARE, overH = overH, peek = peek)
     }
     val count = games.size
     if (place.selW <= 1f || place.selH <= 1f || count == 0) return

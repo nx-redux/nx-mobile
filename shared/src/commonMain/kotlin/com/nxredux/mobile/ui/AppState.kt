@@ -117,7 +117,6 @@ import com.nxredux.mobile.ui.keyboard.TextEntry
 import com.nxredux.mobile.ui.keyboard.TextEntryController
 import com.nxredux.mobile.ui.layouts.HomeFace
 import com.nxredux.mobile.ui.layouts.HomeFrame
-import com.nxredux.mobile.ui.layouts.HomeShelf
 import com.nxredux.mobile.ui.layouts.LauncherChrome
 import com.nxredux.mobile.ui.layouts.homeUnits
 import com.nxredux.mobile.ui.layouts.launcherChromeFor
@@ -401,22 +400,15 @@ class AppState(
             override fun clockNow(): Long = this@AppState.clockNow()
             override fun raSignedIn(): Boolean = this@AppState.raSignedIn()
             override fun libraryHome(): String? = libraryIndex.snapshot?.home
-            override fun resolveOne(path: String): Listed? = this@AppState.resolveOne(path)
-            override fun shelvesFor(inputs: HomeInputs): List<Pair<HomeShelf, List<Listed>>> = this@AppState.shelvesFor(inputs)
+            override fun newGames(): List<Listed> = this@AppState.newGames()
             override fun picks(inputs: HomeInputs): List<Listed> = this@AppState.picksFor(inputs)
             override fun suggestions(): Boolean = deps.settings.showGameSuggestions
-            // Most played: its play time; Pick up again: when it was last played.
-            override fun shelfTag(shelf: HomeShelf, game: Listed): String? = when (shelf) {
-                HomeShelf.MOST_PLAYED -> _gameInfo.value[game.game.path]?.totalMs?.let(com.nxredux.mobile.gametime.GameTimeFormat::duration)
-                HomeShelf.PICK_UP -> _gameInfo.value[game.game.path]?.lastPlayedAt?.let { whenText(clockNow(), it) }
-                else -> null
-            }
             override fun rebuildHomeTab() = this@AppState.rebuildHomeTab()
             override fun refreshResume() = this@AppState.refreshResume()
             override fun switchTab(step: Int) = this@AppState.switchTab(step)
             override fun homeCards(): Boolean = deps.settings.menuHomeStats
-            // As drawn: on two screens Home's Carousel runs across ([orientationOf]), so its keys do too.
-            override fun homeVertical(): Boolean = !_dualMenu.value &&
+            // As drawn: on two screens and a tablet Home's Carousel runs across ([orientationOf]), so its keys do too.
+            override fun homeVertical(): Boolean = !carouselAcross() &&
                 MenuStyles.orientationOf(deps.settings.menuOrientations, MenuCategory.HOME) == MenuOrientation.VERTICAL
             override fun libraryCounts(): Pair<Int, Int> =
                 allGames().size to systemsCache.filter { !it.unassigned }.distinctBy { it.displayName }.size
@@ -491,8 +483,7 @@ class AppState(
         _screen, deps,
         host = object : LayoutPanelHost {
             override fun layoutStepBlocked(): Boolean = this@AppState.layoutStepBlocked()
-            override fun gameListsAcross(): Boolean = this@AppState.gameListsAcross()
-            override fun acrossOnly(category: MenuCategory): Boolean = this@AppState.acrossOnly(category)
+            override fun carouselAcross(): Boolean = this@AppState.carouselAcross()
             override fun syncArtLayout() = this@AppState.syncArtLayout()
             override fun rebuildHomeTab() = this@AppState.rebuildHomeTab()
             override fun showNotice(text: String) = this@AppState.showNotice(text)
@@ -528,9 +519,6 @@ class AppState(
     )
 
     private val _dualMenu = MutableStateFlow(false)
-    private val _pageTablet = MutableStateFlow(false)
-    /** [homeTablet] to observe: a fold or a turn changes it on whichever page is showing. */
-    val pageTablet: StateFlow<Boolean> = _pageTablet.asStateFlow()
     /**
      * The main menu is on two screens: a second display ([onDualMenu]) or the skin's two screens ([onSkinDualMenu]). The
      * preview and the game list's details live on the top one.
@@ -662,7 +650,6 @@ class AppState(
             override fun systems(): List<SystemFolder> = systemsCache
             override fun consoleEntries(systems: List<SystemFolder>): List<Listed> = this@AppState.consoleEntries(systems)
             override suspend fun entriesFor(source: ListSource): List<Listed> = this@AppState.entriesFor(source)
-            override fun mostPlayed(): Listed? = homeView.value.top
             override fun gameInfoStore(): com.nxredux.mobile.scraper.GameInfoStore? = gameInfoStore
             override fun infoFetcher(): InfoFetcher? = infoFetcher
             override fun artworkRef(tag: String, g: GameEntry): LibraryGameRef = artLibrary.artworkRef(tag, g, homeFolder = artLibrary.homeConsoleFolder(tag))
@@ -676,9 +663,9 @@ class AppState(
     /** Stored ScreenScraper info by game path, for the games highlighted so far: a caption's genre and release. */
     val gameMeta: StateFlow<Map<String, StoredGameInfo>> get() = topScreen.gameMeta
     private var gameInfoDirty = false   // a refresh was asked for while one ran: it runs once more
-    private val picksCache = HomePicksCache()   // Home Grid's suggestions while their inputs hold ([picksFor])
-    private val shelvesCache = HomeShelvesCache()   // Home's shelves while their inputs hold ([shelvesFor])
-    private var gameInfoRead = false    // a [refreshGameInfo] pass has read play time: the shelves can go by play time
+    private val picksCache = HomePicksCache()   // Home's suggestions while their inputs hold ([picksFor])
+    private val newCache = HomeNewCache()   // Home's new games while their inputs hold ([newGames])
+    private var gameInfoRead = false    // a [refreshGameInfo] pass has read play time: the suggestions can go by it
     private var lastTimes: Map<String, GameTotal> = emptyMap()   // the last play time read that worked ([refreshGameInfo])
     private var lastRa: Map<String, RaProgress> = emptyMap()      // likewise RetroAchievements progress
     /** The Game Switcher: its cards, its return after a game resumed from it, and Y Remove. */
@@ -755,7 +742,8 @@ class AppState(
             override fun gameListLayout(): Pair<MenuStyle, MenuOrientation> = this@AppState.gameListLayout()
             override fun gameListTurns(style: MenuStyle): Boolean = this@AppState.gameListTurns(style)
             override fun netplayAvailable(): Boolean = netplay != null
-            override fun settingsTablet(): Boolean = settingsTablet
+            override fun settingsTablet(): Boolean = infoTablet
+            override fun carouselAcross(): Boolean = this@AppState.carouselAcross()
             override fun showNotice(text: String) = this@AppState.showNotice(text)
             override suspend fun downloadPlayChanged() = this@AppState.downloadPlayChanged()
             override fun refreshSettings() = settingsUi.refreshSettings()
@@ -828,6 +816,7 @@ class AppState(
             override fun resetFolderSummaries() = folders.reset()
             override fun showDeviceSync(sync: DeviceSyncController) = this@AppState.showDeviceSync(sync)
             override fun clearSyncSetup() { _syncSetup.value = null }
+            override fun carouselAcross(): Boolean = this@AppState.carouselAcross()
             override fun rescanArrivedRoms(): Boolean = if (romsPending) { romsPending = false; rescan(); true } else false
             override fun rebuildHomeTab() = this@AppState.rebuildHomeTab()
             override suspend fun rebuildMainRows() = this@AppState.rebuildMainRows()
@@ -1013,15 +1002,15 @@ class AppState(
         val lastGame = recents.firstNotNullOfOrNull { resolveIn(lookup, it.path) }
         // The Android pins after the ROM pins, resolved against the console (one that left it is skipped, and kept).
         // Each game once (a hidden copy's line opens its home game, [resolveDistinct]); the recent set also holds the
-        // resolved games' own paths, so a home game played as its hidden copy is not "not started".
+        // resolved games' own paths, so a home game played as its hidden copy is not suggested.
         val playedGames = resolveDistinct(lookup, recents.map { it.path })
         val played = recents.map { it.path }.toSet() + playedGames.map { it.game.path }
         val pinned = resolveDistinct(lookup, pins.map { it.path }) + androidPinned()
-        // Each game's hidden save state's frame (Save & Quit's), for Continue, the pins and the shelves' played games: only
+        // Each game's hidden save state's frame (Save & Quit's), for Continue, the pins and the new games already played: only
         // a played game has one, so the recents and the pins are every candidate.
         val shots = homeShots(listOfNotNull(lastGame) + pinned + playedGames)
         val last = lastGame?.let { e -> MainRow.Continue(e, deps.userData.resumeInfo(e.system.tag, e.game.fileName), shots[e.game.path]) }
-        if (homeStyle() == MenuStyle.GRID && (last == null || deps.settings.showGameSuggestions)) picksCache.prepare(systemsCache, deps.calendar.dayStart(clockNow()), allGames(), deps.compute)
+        if (last == null || deps.settings.showGameSuggestions) picksCache.prepare(systemsCache, deps.calendar.dayStart(clockNow()), allGames(), deps.compute)
         val inputs = HomeInputs(last, pinned, pinnedToolRows(toolPins, tools + homeOnlyAppRows(tools)), played, shots, playedGames.filterNot { it.game.path == lastGame?.game?.path })
         val built = homeTab.homeFor(kidsUi.kidsHomeInputs(inputs))   // the stats as they are now, after the reads
         homeTab.homeInputs = inputs
@@ -1053,13 +1042,13 @@ class AppState(
     private fun unbuiltHomeRows(): List<MainRow> = homeTab.homeRows(HOME_UNBUILT)
 
     /**
-     * Home is out of the menu's row: its inputs, shelves, stats and remembered row go; its tab holds [unbuiltHomeRows].
+     * Home is out of the menu's row: its inputs, new games, stats and remembered row go; its tab holds [unbuiltHomeRows].
      * False when nothing was kept.
      */
     private fun releaseHome(): Boolean {
         if (homeTab.homeInputs == null) return false
         homeTab.release()
-        shelvesCache.clear()
+        newCache.clear()
         tabSelections.remove(MenuCategory.HOME)
         val rows = unbuiltHomeRows()
         allMenuTabs = allMenuTabs.map { if (it.category == MenuCategory.HOME) MenuTab(MenuCategory.HOME, rows) else it }
@@ -1082,37 +1071,37 @@ class AppState(
         if (allMenuTabs.isEmpty()) return
         if (!homeInRow()) { if (releaseHome()) swapMainRows(); return }   // a menu still showing Home lands on a tab in the row
         val inputs = homeTab.homeInputs ?: return buildHomeOnDemand()
-        val built = homeTab.homeFor(kidsUi.kidsHomeInputs(inputs))   // the shelves too: the frame may have changed
+        val built = homeTab.homeFor(kidsUi.kidsHomeInputs(inputs))   // the suggestions too: the frame may have changed
         val rows = homeTab.homeRows(built)
         allMenuTabs = allMenuTabs.map { if (it.category == MenuCategory.HOME) MenuTab(MenuCategory.HOME, rows) else it }
         homeTab.noteHomeBuilt(built, rows)
         swapMainRows()
     }
 
-    /**
-     * Home's shelves for [inputs] now, in every layout but the Grid, on every frame: the library, game info and today, [homeShelves].
-     * None before the first game info read ([gameInfoRead]): a cold start would otherwise show every game as Not
-     * started, then swap the shelves; that read's rebuild adds them once. Kept between rebuilds ([shelvesCache]).
-     */
-    private fun shelvesFor(inputs: HomeInputs): List<Pair<HomeShelf, List<Listed>>> {
-        if (!gameInfoRead) return emptyList()
+    /** Home's new games ([homeNewGames]): none while hidden, nor before the first game info read, as [picksFor]'s, which they follow. */
+    private fun newGames(): List<Listed> {
+        if (!deps.settings.showNewShelf || !gameInfoRead) return emptyList()
         val now = clockNow()
-        // Continue's game and every pinned one are on Home already.
-        val exclude = (inputs.games.map { it.game.path } + listOfNotNull(inputs.last?.entry?.game?.path)).toSet()
-        // A shelf Layouts hides drops after the pick, so its games never move to another shelf.
-        val hidden = HomeShelf.entries.filterTo(HashSet()) { !settingsContent.shelfShown(it) }   // a hidden shelf takes no game: the others may show them
-        return shelvesCache.shelves(systemsCache, _gameInfo.value, inputs.recent, exclude, now, deps.calendar.dayStart(now), hidden)
+        return newCache.games(systemsCache, now, deps.calendar.dayStart(now), ::allGames)
     }
 
     /**
-     * Home Grid's suggestions for [inputs] ([HomePicks]): never a game played, or one on Home. Once a game was played, none
-     * before the first game info read, as [shelvesFor]'s.
+     * Home's suggestions for [inputs] ([HomePicks]): never a game played, or one on Home. Once a game was played, none
+     * before the first game info read: it says which ones were. Not ready (a new day, or just turned on): Home
+     * is rebuilt with them once they are, since reading every title here would hold up the menu.
      */
     private fun picksFor(inputs: HomeInputs): List<Listed> {
         if (inputs.last != null && !gameInfoRead) return emptyList()
         val played = _gameInfo.value.filterValues { it.lastPlayedAt != null || (it.totalMs ?: 0L) > 0L }.keys
-        return picksCache.picks(systemsCache, deps.calendar.dayStart(clockNow()), inputs.recent + inputs.games.map { it.game.path } + played, ::allGames)
+        val day = deps.calendar.dayStart(clockNow())
+        if (!picksCache.ready(systemsCache, day) && picksJob?.isActive != true) picksJob = scope.launch {
+            picksCache.prepare(systemsCache, day, allGames(), deps.compute)
+            rebuildHomeTab()
+        }
+        return picksCache.picks(systemsCache, inputs.recent + inputs.games.map { it.game.path } + played)
     }
+
+    private var picksJob: Job? = null
 
     /**
      * Home's body as laid out: a new frame rebuilds the Home tab (its board, strip lines and moves follow it;
@@ -1120,7 +1109,6 @@ class AppState(
      * ([swapMainRows] waits while one is open); closing the menu does that too ([ContextMenuHost.menuClosed]).
      */
     fun onHomeLayout(frame: HomeFrame) {
-        onPageFrame(frame)
         if (frame == homeTab.homeFrame) { val s = _screen.value as? Screen.Systems ?: return; if (s.menu == null && menuStale(s)) swapMainRows(); return }
         homeTab.homeFrame = frame
         rebuildHomeTab()
@@ -1271,14 +1259,14 @@ class AppState(
      */
     private fun keptSearch(prev: Screen, menu: Screen): Screen {
         if (prev is Screen.Games && prev.isTab && prev.layoutMenu != null && menu is Screen.Games && menu.isTab) {
-            return menu.copy(layoutMenu = prev.layoutMenu.takeIf { PageLayoutSpec.GAME_LIST.shows(it, deps.settings.gameListStyle, gameListsAcross()) } ?: layoutPanel.layoutPanelOpening(menu))
+            return menu.copy(layoutMenu = prev.layoutMenu.takeIf { PageLayoutSpec.GAME_LIST.shows(it, deps.settings.gameListStyle, carouselAcross()) } ?: layoutPanel.layoutPanelOpening(menu))
         }
         if (prev is Screen.Systems && prev.layoutMenu != null && menu is Screen.Systems && prev.category == menu.category) {
             val category = prev.category
             if (category != null && MenuTabLayouts.choices(category).isNotEmpty()) {
                 val spec = PageLayoutSpec.of(category)
                 val style = MenuStyles.styleOf(deps.settings.menuStyles, category)
-                return menu.copy(layoutMenu = prev.layoutMenu.takeIf { spec.shows(it, style, acrossOnly(category)) } ?: layoutPanel.layoutPanelOpening(menu))
+                return menu.copy(layoutMenu = prev.layoutMenu.takeIf { spec.shows(it, style, carouselAcross()) } ?: layoutPanel.layoutPanelOpening(menu))
             }
         }
         val draft = when (prev) {
@@ -1662,7 +1650,7 @@ class AppState(
 
     /**
      * Re-reads play time and RA progress (off the main thread in their own stores); a failure keeps that half's last good
-     * read. The Home tab is rebuilt with it: its shelves go by play time. One read at a time: asked for while one runs,
+     * read. The Home tab is rebuilt with it: its suggestions go by play time. One read at a time: asked for while one runs,
      * it runs once more when that one ends (asks in between fold into it).
      */
     private fun refreshGameInfo() {
@@ -1670,7 +1658,7 @@ class AppState(
         gameInfoJob = scope.launch {
             do {
                 gameInfoDirty = false
-                // The shelves wait for a play time read that works: with none, every game would be Not started.
+                // The suggestions wait for a play time read that works: with none, a played game could be one.
                 val read = tryOrNull { deps.gameTime?.byPath().orEmpty() }
                 val raRead = tryOrNull { deps.achievements?.progressByPath().orEmpty() }
                 tryQuietly { deps.achievements?.hashesByPath()?.let { ra.raHashes = it } }
@@ -1680,7 +1668,7 @@ class AppState(
                 val raByPath = raRead?.also { lastRa = it } ?: lastRa
                 _gameInfo.value = (times.keys + raByPath.keys).associateWith { p -> GameInfo(times[p]?.lastPlayedAt, times[p]?.totalMs, raByPath[p], times[p]?.plays) }
                 if (read != null) gameInfoRead = true
-                rebuildHomeTab()   // the shelves follow play time (Not started, Pick up again)
+                rebuildHomeTab()   // the suggestions follow play time
             } while (gameInfoDirty)
         }
     }
@@ -3153,8 +3141,6 @@ class AppState(
             // Pick a game: the Consoles tab, pushed over Home while Layouts hides it.
             MainRow.PickAGame -> showTab(MenuCategory.CONSOLES)
             MainRow.MonthCard -> openGameTracker()
-            // This month's most played game, as a pin; gone from the library, its play time in Game Tracker.
-            MainRow.MostPlayedCard -> homeView.value.top?.let { return launchPinned(it) } ?: openGameTracker()
             MainRow.AllGames -> showTab(MenuCategory.GAMES)
             MainRow.ShowOthers -> homeTab.showOtherPicks()
             is MainRow.MoreTools -> homeTab.openToolsSheet()
@@ -3188,7 +3174,7 @@ class AppState(
         val s = _screen.value as? Screen.Systems ?: return null
         if (s.menu != null || s.search != null || s.layoutMenu != null) return null
         val stats = topScreen.topStats.value ?: return null
-        if (stats.key != statsKey(DualMenu.top(s, _selection.value.index, homeView.value.top))) return null
+        if (stats.key != statsKey(DualMenu.top(s, _selection.value.index))) return null
         if (stats.shelf.none { it.entry.game.path == entry.game.path }) return null
         return launchPinned(entry)
     }
@@ -3565,7 +3551,7 @@ class AppState(
      * Switcher read this.
      */
     val artLayout: StateFlow<ArtLayout> = _artLayout.asStateFlow()
-    private fun artLayoutNow() = deps.settings.let { s -> ArtLayout(s.boxKind, s.gameListArt, s.carouselArt, s.gameListBackdrop, s.gameListGridArt, s.homeListArt, s.homeGridArt, s.homeCarouselArt, s.homeCarouselBackdrop, s.homeCarouselAlignment) }
+    private fun artLayoutNow() = deps.settings.let { s -> ArtLayout(s.boxKind, s.gameListArt, s.carouselArt, s.gameListBackdrop, s.gameListGridArt, s.homeListArt, s.homeBadges, s.homeGridArt, s.homeCarouselArt, s.homeCarouselBackdrop, s.homeCarouselAlignment) }
     /** [artLayout] follows the settings (after Settings' rows and its reset). */
     private fun syncArtLayout() {
         _artLayout.value = artLayoutNow()
@@ -3940,7 +3926,7 @@ class AppState(
     private fun gameListLayout(): Pair<MenuStyle, MenuOrientation> {
         val s = deps.settings
         val style = MenuStyles.drawnGameListStyle(s.gameListStyle, s.carouselArt)
-        return if (gameListsAcross()) MenuStyles.dualGameListLayout(style, s.gameListOrientation) else style to s.gameListOrientation
+        return if (carouselAcross()) MenuStyles.dualGameListLayout(style, s.gameListOrientation) else style to s.gameListOrientation
     }
 
     /** The kinds of picture every tab and the game lists draw in their layouts as set now ([menuPictures]). */
@@ -3949,33 +3935,26 @@ class AppState(
         return menuPictures(s.menuStyles, gameListLayout().first, s.consoleArt, s.gameListArt, s.gameListBackdrop, s.homeListArt)
     }
 
-    /** Whether the game lists in [style] offer an orientation: not on two screens, where a Carousel only runs across. */
-    private fun gameListTurns(style: MenuStyle): Boolean = MenuStyles.hasOrientation(style) && !gameListsAcross()
+    /** Whether the game lists in [style] offer an orientation: not where a Carousel only runs across. */
+    private fun gameListTurns(style: MenuStyle): Boolean = MenuStyles.hasOrientation(style) && !carouselAcross()
 
-    /** Whether the game lists' Carousel only runs across: on two screens, and on a tablet, where it sits in Home's frame. */
-    internal fun gameListsAcross(): Boolean = _dualMenu.value || homeTablet()
+    /** Whether every Carousel (a tab's, the game lists') only runs across, so no page offers Orientation: on two screens and on a tablet. */
+    internal fun carouselAcross(): Boolean = _dualMenu.value || _windowTablet.value
 
-    /**
-     * Whether [category]'s Carousel only runs across, so its Layout panel offers no Orientation: on two screens, and Home on
-     * a tablet, whose Carousel sits in the Grid's frame.
-     */
-    internal fun acrossOnly(category: MenuCategory): Boolean = _dualMenu.value || category == MenuCategory.HOME && homeTablet()
+    private val _windowTablet = MutableStateFlow(false)
+    /** The window is a tablet's, by its whole height: the tallest page (Home has no top row) is laid out as one there. */
+    val windowTablet: StateFlow<Boolean> = _windowTablet.asStateFlow()
+    /** A page under the top row is a tablet's too, which shows every game info element. */
+    private var infoTablet = false
 
-    /** Whether the page in view is laid out as a tablet ([HomeFace.TV]): the frame Home or a game list last reported. */
-    internal fun homeTablet(): Boolean = _pageTablet.value
-
-    /** A page's body as laid out (Home's, a game list's): whether it is a tablet's ([homeTablet]). */
-    fun onPageFrame(frame: HomeFrame) {
-        _pageTablet.value = homeUnits(frame).face == HomeFace.TV
-    }
-
-    /** Settings' window is a tablet's ([settingsTablet]); reported while Settings shows, where no menu page lays out. */
-    private var settingsTablet = false
-
-    fun onSettingsTablet(tablet: Boolean) {
-        if (settingsTablet == tablet) return
-        settingsTablet = tablet
-        refreshSettingsOn(SettingsSection.LAYOUT_HOME, SettingsSection.LAYOUT_GAMES_TAB)   // their Info rows come or go
+    /** The window ([settingsTablet]), whichever page shows: [info] under the top row, [across] by its whole height. */
+    fun onSettingsTablet(info: Boolean, across: Boolean = info) {
+        if (infoTablet == info && _windowTablet.value == across) return
+        infoTablet = info
+        _windowTablet.value = across
+        // Their Info and Orientation rows come or go.
+        refreshSettingsOn(SettingsSection.LAYOUT_HOME, SettingsSection.LAYOUT_GAMES_TAB, SettingsSection.LAYOUT_CONSOLES, SettingsSection.LAYOUT_COLLECTIONS, SettingsSection.LAYOUT_TOOLS)
+        onboardingUi.refreshPage()
     }
 
     /** The orientation the screen showing now is drawn in ([orientationOf]). */
@@ -3987,8 +3966,9 @@ class AppState(
      */
     internal fun orientationOf(screen: Screen): MenuOrientation = when (val s = screen) {
         // On two screens a tab's Carousel runs across, as the game lists' ([MenuStyles.dualGameListLayout]): the top screen
-        // has the details a vertical one's caption column would hold. The stored orientation is kept for one screen.
-        is Screen.Systems -> s.category?.takeIf { !_dualMenu.value }?.let {
+        // has the details a vertical one's caption column would hold. So it does on a tablet. The stored orientation is
+        // kept for one small screen.
+        is Screen.Systems -> s.category?.takeIf { !carouselAcross() }?.let {
             MenuStyles.effectiveOrientation(styleOf(s), MenuStyles.orientationOf(deps.settings.menuOrientations, it))
         } ?: MenuOrientation.HORIZONTAL
         is Screen.Games -> gameListLayout().let { (style, o) -> MenuStyles.effectiveOrientation(style, o) }

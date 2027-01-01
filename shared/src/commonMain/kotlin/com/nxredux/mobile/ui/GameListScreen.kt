@@ -30,7 +30,6 @@ import com.nxredux.mobile.ui.layouts.GameCaption
 import com.nxredux.mobile.ui.layouts.GameCarouselRow
 import com.nxredux.mobile.ui.layouts.GamesGridScreen
 import com.nxredux.mobile.ui.layouts.HomeFace
-import com.nxredux.mobile.ui.layouts.HomeFrame
 import com.nxredux.mobile.ui.layouts.LauncherChrome
 import com.nxredux.mobile.ui.layouts.LayoutGlyphSpec
 import com.nxredux.mobile.ui.layouts.LayoutToggles
@@ -148,7 +147,6 @@ fun GameListScreen(
     captionLayoutInfo: (() -> List<InfoLine>)? = null,
     synopsis: () -> String? = { null },
     tablet: TabletGameFacts? = null,
-    onFrame: (HomeFrame) -> Unit = {},
     minimalOpening: MinimalOpening? = null,
     jumpHint: Boolean = false,
     tabRow: (@Composable (hints: State<List<Hint>>) -> Unit)? = null,
@@ -184,7 +182,7 @@ fun GameListScreen(
             onSearch = onSearch, onLayout = onLayout, layoutOpen = layoutOpen, layoutGlyph = layoutGlyph,
             onPanel = onPanel, panelOn = panelLatest, panelOpen = panelOpen, minimalOpening = minimalOpening,
             tabRow = tabRow, topTabs = topTabs, onKidsLock = onKidsLock, titleFor = titleFor, panelDual = panelDual, headerInfo = headerInfo,
-            captionLayoutInfo = captionLayoutInfo, synopsis = synopsis, tablet = tablet, onFrame = onFrame, entryAt = { entries.getOrNull(it) }, placeOf = { placeLabel(index.value(), entries.size) },
+            captionLayoutInfo = captionLayoutInfo, synopsis = synopsis, tablet = tablet, entryAt = { entries.getOrNull(it) }, placeOf = { placeLabel(index.value(), entries.size) },
             homeGrid = {
                 val games = LocalLauncherChrome.current.toggles.title(TitlePage.GAMES)
                 val countShown = games.count
@@ -192,7 +190,7 @@ fun GameListScreen(
                     entries, { index.value() }, onSelect, onOpen, onLongPress, onGridLayout, headerInfo ?: info,
                     { if (tabRow != null && countShown) placeLabel(index.value(), entries.size) else null },
                     layoutKey = layoutKey, art = gridArt, console = tabRow != null, nameShown = games.name, consoleShown = games.console,
-                    header = gamesHeaderShown(tabRow != null, games, LocalLauncherChrome.current.toggles.games), tablet = tablet, onFrame = onFrame,
+                    header = gamesHeaderShown(tabRow != null, games, LocalLauncherChrome.current.toggles.games), tablet = tablet,
                 )
             },
         )
@@ -265,7 +263,6 @@ internal fun GameListFrame(
     captionLayoutInfo: (() -> List<InfoLine>)? = null,
     synopsis: () -> String? = { null },
     tablet: TabletGameFacts? = null,
-    onFrame: (HomeFrame) -> Unit = {},
     entryAt: (Int) -> Listed? = { null },
     homeGrid: (@Composable () -> Unit)? = null,
     cardAspect: Float = 1f,
@@ -319,7 +316,7 @@ internal fun GameListFrame(
                         val count = if (cardArt) tiles.size else games.size
                         val captionLine = headerInfo ?: { gameListHeaderLine(info()) }
                         val vertical = orientation == MenuOrientation.VERTICAL
-                        FramedRow(consoleOver(tabbed, titleOf, gameTitle.console), synopsis, chrome.toggles.games.description, captionLayoutInfo, gameNameShown, gameCaptionEmpty(tabbed, gameTitle, chrome.toggles.games), tablet, onFrame, entryAt, vertical, selectedIndex, count) { m ->
+                        FramedRow(consoleOver(tabbed, titleOf, gameTitle.console), synopsis, chrome.toggles.games.description, captionLayoutInfo, gameNameShown, gameCaptionEmpty(tabbed, gameTitle, chrome.toggles.games), tablet, entryAt, vertical, selectedIndex, count) { m ->
                             GameCarouselRow(
                                 cardArt = cardArt,
                                 vertical = vertical,
@@ -339,14 +336,14 @@ internal fun GameListFrame(
                         FramedMinimalScreen(
                             names, selectedIndex, onSelect, onOpen, onLongPress, onHint, minimalSelected,
                             Modifier.weight(1f), layoutKey = layoutKey, leaving = minimalOpening != null,
-                            tapOpens = LocalNxTapOpens.current, onPageRows = onPageRows, onFrame = onFrame,
+                            tapOpens = LocalNxTapOpens.current, onPageRows = onPageRows,
                         )
                     }
                     MenuStyle.LIST -> {
                         val rows = remember(dataKey) { listRows() }
                         FramedListScreen(
                             rows, selectedIndex, onSelect, onOpen, onLongPress,
-                            Modifier.weight(1f), artBox = artBox, onPageRows = onPageRows, onFrame = onFrame,
+                            Modifier.weight(1f), artBox = artBox, onPageRows = onPageRows,
                         )
                     }
                 }
@@ -427,12 +424,11 @@ internal fun Modifier.bottomRowRoom(room: Dp?): Modifier = layout { m, c ->
 @Composable
 private fun ColumnScope.FramedRow(
     over: (() -> String?)?, synopsis: () -> String?, synopsisShown: Boolean, layoutInfo: (() -> List<InfoLine>)?, nameShown: Boolean,
-    empty: Boolean, tablet: TabletGameFacts?, onFrame: (HomeFrame) -> Unit, entryAt: (Int) -> Listed?,
+    empty: Boolean, tablet: TabletGameFacts?, entryAt: (Int) -> Listed?,
     vertical: Boolean, index: () -> Int, count: Int, body: @Composable (Modifier) -> Unit,
 ) {
     BoxWithConstraints(Modifier.weight(1f)) {
         val frame = homeFrameHere(squareIsPortrait = true) ?: return@BoxWithConstraints
-        LaunchedEffect(frame, onFrame) { onFrame(frame) }
         val u = remember(frame) { homeUnits(frame) }
         val tv = tablet != null && u.face == HomeFace.TV
         CompositionLocalProvider(

@@ -116,11 +116,9 @@ internal fun GamesGridScreen(
     consoleShown: Boolean = true,
     header: Boolean = true,
     tablet: TabletGameFacts? = null,
-    onFrame: (HomeFrame) -> Unit = {},
 ) {
     BoxWithConstraints(modifier.fillMaxSize()) {
         val frame = homeFrameHere(squareIsPortrait = true)?.let { it.copy(twoLineName = true, nameLine = it.nameLine && header) } ?: return@BoxWithConstraints
-        LaunchedEffect(frame, onFrame) { onFrame(frame) }
         val home = remember(frame) { homeUnits(frame) }
         val u = remember(home, art) { gamesGridUnits(home, art) }
         LaunchedEffect(u.cols, layoutKey, onColumns, art) { onColumns(gamesGridColumns(u.cols, art)) }

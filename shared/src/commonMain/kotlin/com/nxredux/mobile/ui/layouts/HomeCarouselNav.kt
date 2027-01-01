@@ -6,7 +6,6 @@ import com.nxredux.mobile.ui.pad.NxButton
 /** What a d-pad press does on the Carousel Home ([homeCarouselStep]). */
 sealed interface HomeCarouselMove {
     data class To(val index: Int) : HomeCarouselMove
-    data class SwitchTab(val step: Int) : HomeCarouselMove
     data object Stay : HomeCarouselMove
 }
 
@@ -44,11 +43,9 @@ internal fun homeCarouselStep(
     }
 }
 
-/** The d-pad on a vertical stack of [count] cards: UP / DOWN step along it, no wrap; LEFT / RIGHT, which scroll nothing there, switch tab. */
+/** The d-pad on a vertical stack of [count] cards: UP / DOWN step along it, no wrap, LEFT / RIGHT do nothing: the page has no tab words to move along. */
 private fun homeStackStep(index: Int, count: Int, button: NxButton): HomeCarouselMove = when (button) {
     NxButton.UP -> if (index > 0) HomeCarouselMove.To(index - 1) else HomeCarouselMove.Stay
     NxButton.DOWN -> if (index < count - 1) HomeCarouselMove.To(index + 1) else HomeCarouselMove.Stay
-    NxButton.LEFT -> HomeCarouselMove.SwitchTab(-1)
-    NxButton.RIGHT -> HomeCarouselMove.SwitchTab(1)
     else -> HomeCarouselMove.Stay
 }

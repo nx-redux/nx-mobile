@@ -208,8 +208,9 @@ private fun BoxScope.LeftGameListCarousel(
     val infoStyle = TextStyle(fontFamily = font, fontSize = infoSize, textAlign = TextAlign.Start)
     val inset = nxPageInset()
     val overH = captionOverRoom(rowH)
-    val place = remember(area, bodyW, cardAspect, inset.start, inset.end, nameH, rowH, overH) {
-        leftCarouselPlace(area, bodyW, cardAspect, inset.start.value, nameH, rowH, inset.end.value, if (cardAspect == 1f) LEFT_SQUARE_SHARE else 1f, overH = overH)
+    val peek = LocalLeftCarouselPeek.current
+    val place = remember(area, bodyW, cardAspect, peek, inset.start, inset.end, nameH, rowH, overH) {
+        leftCarouselPlace(area, bodyW, cardAspect, inset.start.value, nameH, rowH, inset.end.value, if (cardAspect == 1f) LEFT_SQUARE_SHARE else 1f, overH = overH, peek = peek)
     }
     val g = remember(place) { place.swipeGeometry() }
     if (g.itemW <= 1f || g.itemH <= 1f || tiles.isEmpty()) return
@@ -340,6 +341,8 @@ class GameCaption(
     val empty: Boolean = false,
     // Home's: why the selected game is there, which a vertical stack's caption says beside the console ([StackCaption]).
     val reason: (() -> String?)? = null,
+    // [over] short enough for the narrow column beside a small screen's wide card ([StackCaption]); null, [over] itself.
+    val overShort: (() -> String?)? = null,
 )
 
 /** The [GameCaption] a game list provides its row; null elsewhere (Home's caption). */

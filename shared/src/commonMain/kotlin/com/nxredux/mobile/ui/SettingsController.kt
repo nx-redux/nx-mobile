@@ -394,9 +394,9 @@ internal class SettingsController(
             if (s.showWidgetsPage) deps.widgets?.setListening(false)
             s.showWidgetsPage = false   // the widgets stay stored: turned on again, the page comes back as it was
             s.lockWidgets = false
-            s.showNewShelf = true; s.showNotStartedShelf = true; s.showMostPlayedShelf = true; s.showPickUpShelf = true; s.showGameSuggestions = true
+            s.showNewShelf = true; s.showGameSuggestions = true
             s.showNetplayHint = true
-            s.consoleArt = ConsoleArt.DEFAULT; s.gameListArt = GameListArt.DEFAULT; s.homeListArt = GameListArt.DEFAULT; s.homeGridArt = GridArt.DEFAULT; s.homeCarouselArt = CarouselArt.DEFAULT; s.homeCarouselBackdrop = true; s.carouselArt = CarouselArt.DEFAULT; s.gameListGridArt = GridArt.DEFAULT; s.gameListBackdrop = true
+            s.consoleArt = ConsoleArt.DEFAULT; s.gameListArt = GameListArt.DEFAULT; s.homeListArt = GameListArt.DEFAULT; s.homeBadges = false; s.homeGridArt = GridArt.DEFAULT; s.homeCarouselArt = CarouselArt.DEFAULT; s.homeCarouselBackdrop = true; s.carouselArt = CarouselArt.DEFAULT; s.gameListGridArt = GridArt.DEFAULT; s.gameListBackdrop = true
             host.syncArtLayout()
             s.menuButtonHints = MenuStyles.DEFAULT_BUTTON_HINTS
             s.menuTabWords = MenuStyles.DEFAULT_TAB_WORDS
@@ -407,7 +407,7 @@ internal class SettingsController(
             s.menuHomeStats = MenuStyles.DEFAULT_HOME_STATS
             s.gameListLayoutOptions = true
             s.gameListAchievementsPanel = true
-            // As the single rows do: Home's rows follow its style and shelves.
+            // As the single rows do: Home's rows follow its style and options.
             host.rebuildHomeTab()
         } else if (section == SettingsSection.CONTROLS) {
             s.padVibration = PadVibration.DEFAULT

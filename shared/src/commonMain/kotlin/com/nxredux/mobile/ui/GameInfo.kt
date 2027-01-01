@@ -1,5 +1,6 @@
 package com.nxredux.mobile.ui
 
+import com.nxredux.mobile.ui.games.ellipsizedToFit
 import com.nxredux.mobile.achievements.RaProgress
 import com.nxredux.mobile.gametime.GameTimeFormat
 import com.nxredux.mobile.library.GameEntry
@@ -106,6 +107,18 @@ internal fun genresThatFit(widths: List<Float>, gap: Float, room: Float): Int {
     return widths.size
 }
 
+/**
+ * [genre] as its pill's word where [fits] says what the row holds: whole, else its usual short form, else cut with an
+ * ellipsis. A pill is one piece in its line, so one wider than the line would leave the line's ellipsis alone.
+ */
+internal fun genreToFit(genre: String, fits: (String) -> Boolean): String {
+    if (genre.isEmpty() || fits(genre)) return genre
+    val short = GENRE_SHORT[genre.lowercase()] ?: genre
+    return if (fits(short)) short else ellipsizedToFit(short, short.length - 1, fits)
+}
+
+private val GENRE_SHORT = mapOf("role playing game" to "RPG", "role-playing game" to "RPG", "role playing games" to "RPG", "role-playing" to "RPG")
+
 /** [lines] with only the first genre: for a one-line caption that is not fitted to its width. */
 internal fun firstGenre(lines: List<InfoLine>): List<InfoLine> =
     lines.map { l -> if (l.kind == InfoKind.GENRE) l.copy(text = genreParts(l.text).firstOrNull() ?: l.text) else l }
@@ -185,7 +198,3 @@ internal fun MainRow?.listed(): Listed? = when (this) {
     is MainRow.Continue -> entry
     else -> null
 }
-
-/** A Home row's game for its facts: a game row's own, the Most played card's top game; null for any other row. */
-internal fun homeRowGame(row: MainRow, view: HomeView): GameEntry? =
-    if (row == MainRow.MostPlayedCard) view.top?.game else row.game()

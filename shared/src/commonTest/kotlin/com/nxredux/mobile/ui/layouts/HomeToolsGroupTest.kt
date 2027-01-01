@@ -101,17 +101,17 @@ class HomeToolsGroupTest {
         assertEquals(HomeCarouselMove.To(0), row(8, NxButton.RIGHT))   // a fresh press goes round
         assertEquals(HomeCarouselMove.Stay, row(8, NxButton.RIGHT, fresh = false))
     }
-    // A vertical stack: UP / DOWN go through the group; LEFT / RIGHT move in it, and switch tab past its sides or on a card.
-    @Test fun aVerticalStackSwitchesTabOnlyPastTheGroupsSides() {
+    // A vertical stack: UP / DOWN go through the group; LEFT / RIGHT move in it and do nothing past its sides or on a card.
+    @Test fun aVerticalStackHasNothingBesideIt() {
         assertEquals(HomeCarouselMove.To(5), stack(7, NxButton.UP))
         assertEquals(HomeCarouselMove.To(3), stack(5, NxButton.UP))
         assertEquals(HomeCarouselMove.To(2), stack(3, NxButton.UP))
         assertEquals(HomeCarouselMove.To(3), stack(2, NxButton.DOWN))
         assertEquals(HomeCarouselMove.To(7), stack(6, NxButton.DOWN))
         assertEquals(HomeCarouselMove.To(4), stack(3, NxButton.RIGHT))
-        assertEquals(HomeCarouselMove.SwitchTab(1), stack(4, NxButton.RIGHT))
-        assertEquals(HomeCarouselMove.SwitchTab(-1), stack(3, NxButton.LEFT))
-        assertEquals(HomeCarouselMove.SwitchTab(-1), stack(8, NxButton.LEFT))
+        assertEquals(HomeCarouselMove.Stay, stack(4, NxButton.RIGHT))
+        assertEquals(HomeCarouselMove.Stay, stack(3, NxButton.LEFT))
+        assertEquals(HomeCarouselMove.Stay, stack(8, NxButton.LEFT))
         assertEquals(HomeCarouselMove.Stay, stack(8, NxButton.DOWN))   // the last card: no wrap
         assertEquals(HomeCarouselMove.Stay, stack(0, NxButton.UP))
     }

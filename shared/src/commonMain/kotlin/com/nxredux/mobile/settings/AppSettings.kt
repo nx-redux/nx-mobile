@@ -370,18 +370,9 @@ interface AppSettings {
     var lockWidgets: Boolean
     /** The Widgets page's widgets ([com.nxredux.mobile.widgets.WidgetList]'s form); kept while the page is off. Empty: none. */
     var widgetList: String
-    /** Layouts → New shelf, Not started shelf: Home shows that shelf (true, the default) or not. */
+    /** Layouts → Home → New: Home shows the games found last (true, the default) or not. */
     var showNewShelf: Boolean
-    var showNotStartedShelf: Boolean
-    /** Layouts → Most played shelf: Home shows it (true, the default) or not. */
-    var showMostPlayedShelf: Boolean
-        get() = true
-        set(value) {}
-    /** Layouts → Pick up again shelf: Home shows it (true, the default) or not. */
-    var showPickUpShelf: Boolean
-        get() = true
-        set(value) {}
-    /** Layouts → Game suggestions: Home Grid suggests games not played yet (true, the default) or not. */
+    /** Layouts → Game suggestions: Home suggests games not played yet (true, the default) or not. */
     var showGameSuggestions: Boolean
     /** Layouts → Netplay hint: Y Netplay shows in a game list's hint bar (true, the default) or not; hidden, it leads a game's context menu. */
     var showNetplayHint: Boolean
@@ -395,6 +386,8 @@ interface AppSettings {
     var gameListArt: GameListArt
     /** Layouts → Home → List art: List Home's picture, apart from the game lists' ([GameListArt.DEFAULT] Screenshot). */
     var homeListArt: GameListArt
+    /** Layouts → Home → Show badge: List and Minimal Home's word after each name, why it is there (default off). Continue's always shows. */
+    var homeBadges: Boolean
     /** Layouts → Home → Art type: Home Grid's game tiles, square or landscape, apart from the game lists' ([GridArt.DEFAULT] Square art). */
     var homeGridArt: GridArt
     /** Layouts → Home → Art type under Carousel: Carousel Home's cards or cut-outs, apart from the game lists' ([CarouselArt.DEFAULT]). */

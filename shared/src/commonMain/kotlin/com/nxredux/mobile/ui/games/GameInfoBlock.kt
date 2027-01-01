@@ -57,6 +57,7 @@ import com.nxredux.mobile.ui.components.nxTagSize
 import com.nxredux.mobile.ui.components.nxTagWidthPx
 import com.nxredux.mobile.ui.genreParts
 import com.nxredux.mobile.ui.genresThatFit
+import com.nxredux.mobile.ui.genreToFit
 import com.nxredux.mobile.ui.menuEdge
 import com.nxredux.mobile.ui.ownRow
 import com.nxredux.mobile.ui.theme.NxMotion
@@ -290,7 +291,8 @@ internal fun rememberFittedCaptionRows(
                 row.map { l ->
                     if (l.kind != InfoKind.GENRE) l else genreParts(l.text).let { g ->
                         val n = genresThatFit(g.map { pills(listOf(it)) }, space, avail.toPx() - restW)
-                        l.copy(text = g.take(n).joinToString(GENRE_JOIN))
+                        val kept = if (n == 1) listOf(genreToFit(g[0]) { pills(listOf(it)) <= avail.toPx() }) else g.take(n)
+                        l.copy(text = kept.joinToString(GENRE_JOIN))
                     }
                 }
             }

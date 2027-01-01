@@ -194,10 +194,10 @@ class AndroidAppSettings(context: Context) : AppSettings {
         get() = prefs.getString(KEY_WIDGET_LIST, null).orEmpty()
         set(value) = prefs.edit { if (value.isEmpty()) remove(KEY_WIDGET_LIST) else putString(KEY_WIDGET_LIST, value) }
     override var showNewShelf: Boolean by bool(KEY_SHOW_NEW_SHELF, true)
-    override var showNotStartedShelf: Boolean by bool(KEY_SHOW_NOT_STARTED_SHELF, true)
-    override var showMostPlayedShelf: Boolean by bool(KEY_SHOW_MOST_PLAYED_SHELF, true)
-    override var showPickUpShelf: Boolean by bool(KEY_SHOW_PICK_UP_SHELF, true)
-    override var showGameSuggestions: Boolean by bool(KEY_SHOW_GAME_SUGGESTIONS, true)
+    // Hidden for who hid the Not started shelf, whose games the suggestions are.
+    override var showGameSuggestions: Boolean
+        get() = prefs.booleanOrFallback(KEY_SHOW_GAME_SUGGESTIONS, KEY_SHOW_NOT_STARTED_SHELF, default = true)
+        set(value) = prefs.edit { putBoolean(KEY_SHOW_GAME_SUGGESTIONS, value) }
     override var showNetplayHint: Boolean by bool(KEY_SHOW_NETPLAY_HINT, true)
 
     override var consoleArt: ConsoleArt
@@ -221,6 +221,7 @@ class AndroidAppSettings(context: Context) : AppSettings {
     override var homeCarouselArt: CarouselArt
         get() = CarouselArt.fromStored(prefs.getString(KEY_HOME_CAROUSEL_ART, null))
         set(value) = prefs.edit { putString(KEY_HOME_CAROUSEL_ART, value.name) }
+    override var homeBadges: Boolean by bool(KEY_HOME_BADGES, false)
     override var homeCarouselBackdrop: Boolean by bool(KEY_HOME_CAROUSEL_BACKDROP, true)
     override var homeCarouselAlignment: VerticalListAlignment
         get() = prefs.getString(KEY_HOME_CAROUSEL_ALIGNMENT, null)?.let { runCatching { VerticalListAlignment.valueOf(it) }.getOrNull() } ?: VerticalListAlignment.DEFAULT
@@ -516,10 +517,8 @@ class AndroidAppSettings(context: Context) : AppSettings {
         private const val KEY_LOCK_WIDGETS = "lock_widgets"
         internal const val KEY_WIDGET_LIST = "widget_list"
         private const val KEY_SHOW_NEW_SHELF = "show_new_shelf"
-        private const val KEY_SHOW_NOT_STARTED_SHELF = "show_not_started_shelf"
-        private const val KEY_SHOW_MOST_PLAYED_SHELF = "show_most_played_shelf"
-        private const val KEY_SHOW_PICK_UP_SHELF = "show_pick_up_shelf"
         private const val KEY_SHOW_GAME_SUGGESTIONS = "show_game_suggestions"
+        private const val KEY_SHOW_NOT_STARTED_SHELF = "show_not_started_shelf"
         private const val KEY_SHOW_NETPLAY_HINT = "show_netplay_hint"
         private const val KEY_CONSOLE_ART = "console_art"
         private const val KEY_UNSELECTED_ART = "unselected_art"
@@ -528,6 +527,7 @@ class AndroidAppSettings(context: Context) : AppSettings {
         private const val KEY_HOME_LIST_ART = "home_list_art"
         private const val KEY_HOME_GRID_ART = "home_grid_art"
         private const val KEY_HOME_CAROUSEL_ART = "home_carousel_art"
+        private const val KEY_HOME_BADGES = "home_badges"
         private const val KEY_HOME_CAROUSEL_BACKDROP = "home_carousel_backdrop"
         private const val KEY_HOME_CAROUSEL_ALIGNMENT = "home_carousel_alignment"
         private const val KEY_BACKDROP_ART = "backdrop_art"   // the box kind kept from the old Backdrop art row, read by the move to Art type and as the card types' box kind
@@ -597,5 +597,5 @@ class AndroidAppSettings(context: Context) : AppSettings {
 }
 
 /** [key]'s value, or [fallbackKey]'s (false when neither is stored) while [key] has never been written. */
-internal fun SharedPreferences.booleanOrFallback(key: String, fallbackKey: String): Boolean =
-    if (contains(key)) getBoolean(key, false) else getBoolean(fallbackKey, false)
+internal fun SharedPreferences.booleanOrFallback(key: String, fallbackKey: String, default: Boolean = false): Boolean =
+    if (contains(key)) getBoolean(key, default) else getBoolean(fallbackKey, default)

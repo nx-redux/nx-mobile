@@ -13,7 +13,7 @@ class MenuTabsTest {
     private fun listed(name: String) = Listed(gba, GameEntry(ContentRef("r/$name"), "$name.gba", name, folder = ContentRef("f"), sourceId = "home", relativeDir = "Roms/Game Boy Advance (GBA)"))
     private val tools = listOf(ToolRow(ToolKind.SETTINGS, "Settings", null))
     private val consoles = listOf(MainRow.System(gba))
-    private val stats = HomeStats(null, null, signedIn = false, top = null, computed = false)
+    private val stats = HomeStats(null, null, signedIn = false, computed = false)
     private val fresh = buildHome(null, emptyList(), emptyList(), stats)
 
     @Test fun widgets_page_sits_first_only_when_on() {

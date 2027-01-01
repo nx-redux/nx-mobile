@@ -8,7 +8,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -23,39 +22,39 @@ import com.nxredux.mobile.ui.HomeView
 import com.nxredux.mobile.ui.MainRow
 import com.nxredux.mobile.ui.components.LocalNxTapOpens
 import com.nxredux.mobile.ui.components.NxRow
+import com.nxredux.mobile.ui.components.nxEdgeFades
 import com.nxredux.mobile.ui.components.nxPageInset
 import com.nxredux.mobile.ui.components.nxTap
+import com.nxredux.mobile.ui.games.BROWSE_ALL_GAMES
 import com.nxredux.mobile.ui.games.NX_TOP_BAND_REACH
+import com.nxredux.mobile.ui.games.SHOW_OTHERS
 import com.nxredux.mobile.ui.games.nxTopBandFade
 import com.nxredux.mobile.ui.listArtLabelEnd
 import com.nxredux.mobile.ui.smallScreen
 import com.nxredux.mobile.ui.theme.LocalNxColors
 
-/** List Home's Continue row tag, drawn after the game's name ([MainListBody]), as a shelf game's New or Not started. */
+/** List and Minimal Home's Continue row tag, drawn after the game's name ([MainListBody]), as another game's New or Try this. */
 private const val CONTINUE_TAG = "Continue"
 /** A pinned tool's tag there, so it reads apart from the games round it. */
 private const val TOOL_TAG = "App"
 
 /**
- * List and Minimal Home's rows for [rows] (in Home's order: Continue or Pick a game, the pinned games, the pinned tools,
- * then Most played, New, Not started and Pick up again): a tool wears [TOOL_TAG]; a game wears why it is on Home as its [NxRow.tag], Continue, New or Not
- * started, a Most played game its play time, a Pick up again game when it was last played; a pinned game its name alone.
+ * List and Minimal Home's rows for [rows] ([com.nxredux.mobile.ui.homeRows]). A game wears why it is on Home as its
+ * [NxRow.tag] (a pinned one its own badge, if any) and a tool [TOOL_TAG]; without [badges] only Continue, which has to
+ * say that A goes on with it.
  */
-internal fun homeListRows(rows: List<MainRow>): List<NxRow> = rows.mapNotNull { r ->
+internal fun homeListRows(rows: List<MainRow>, badges: Boolean = true): List<NxRow> = rows.mapNotNull { r ->
     when (r) {
         is MainRow.Continue -> NxRow(r.entry.game.shownName, tag = CONTINUE_TAG)
         MainRow.PickAGame -> NxRow(PICK_A_GAME)
-        is MainRow.Pin -> NxRow(r.entry.game.shownName, tag = r.entry.game.badge)
-        is MainRow.Shelf -> NxRow(r.entry.game.shownName, tag = when (r.shelf) {
-            HomeShelf.NEW, HomeShelf.NOT_STARTED, HomeShelf.TRY, HomeShelf.RECENT -> r.shelf.label
-            HomeShelf.MOST_PLAYED, HomeShelf.PICK_UP -> r.tag   // its play time, or when it was last played, so each shelf reads apart
-        })
-        is MainRow.PinnedTool -> NxRow(r.row.label, tag = TOOL_TAG)
-        is MainRow.System, is MainRow.Collection, is MainRow.Tool -> null
-        MainRow.MonthCard, MainRow.MostPlayedCard, MainRow.AllGames, MainRow.ShowOthers, is MainRow.MoreTools -> null
+        is MainRow.Pin -> NxRow(r.entry.game.shownName, tag = r.entry.game.badge.takeIf { badges })
+        is MainRow.Shelf -> NxRow(r.entry.game.shownName, tag = r.shelf.label.takeIf { badges })
+        is MainRow.PinnedTool -> NxRow(r.row.label, tag = TOOL_TAG.takeIf { badges })
+        MainRow.AllGames -> NxRow(BROWSE_ALL_GAMES)
+        MainRow.ShowOthers -> NxRow(SHOW_OTHERS)
+        is MainRow.System, is MainRow.Collection, is MainRow.Tool, MainRow.MonthCard, is MainRow.MoreTools -> null
     }
 }
-
 
 @Composable
 internal fun HomeListScreen(
@@ -63,6 +62,7 @@ internal fun HomeListScreen(
     onSelect: (Int) -> Unit, onOpen: (Int) -> Unit, onLongPress: ((Int) -> Unit)?,
     onLayout: (HomeFrame) -> Unit, modifier: Modifier = Modifier, tabMenu: Boolean = false, iconsRoom: Dp = 0.dp, layoutKey: Any? = null,
     artBox: Boolean = false,
+    badges: Boolean = false,   // each row's word after its name ([com.nxredux.mobile.settings.AppSettings.homeBadges])
 ) {
     HomePageShell(rows, selection, view, onSelect, onOpen, onLongPress, onLayout, modifier, layoutKey) { ctx ->
         val u = ctx.u
@@ -71,6 +71,7 @@ internal fun HomeListScreen(
         var more by remember { mutableStateOf(false to false) }
         val bottom = if (tv) u.h - homeDockTop(u) + HOME_STRIP_MARGIN else u.h - homeViewBottom(u)
         if (tv && iconsRoom > 0.dp) Box(Modifier.fillMaxWidth().height(iconsRoom + NX_TOP_BAND_REACH).nxTopBandFade(LocalNxColors.current.background))
+        if (!tv) CarouselVignettes(u)   // behind the names: the icons and the hints read over a bright picture
         if (games == listOf(MainRow.PickAGame)) {
             val inset = nxPageInset()
             HomePickCard(
@@ -78,15 +79,36 @@ internal fun HomeListScreen(
                 Modifier.padding(start = inset.start, end = inset.end, top = iconsRoom + 12.dp, bottom = bottom.dp + 12.dp).fillMaxSize(),
             )
         } else {
-            val names = remember(games) { homeListRows(games) }
+            val names = remember(games, badges) { homeListRows(games, badges) }
             val endRoom = if (artBox) listArtLabelEnd(ctx.frame.w, nxPageInset().end.value, smallScreen()).dp else 0.dp
             if (tv) MainListBody(
                 names, ctx.parkedSelection, iconsRoom, onSelect, onOpen, onLongPress,
                 Modifier.fillMaxSize().padding(bottom = bottom.dp), lit = { selection() in games.indices }, endRoom = endRoom,
-            ) else FramedListBody(u, names, ctx.parkedSelection, onSelect, onOpen, onLongPress, lit = { selection() in games.indices }, endRoom = endRoom) { more = it }
+            ) else HomeNamesFade(u, { more }) {
+                FramedListBody(u, names, ctx.parkedSelection, onSelect, onOpen, onLongPress, lit = { selection() in games.indices }, endRoom = endRoom) { more = it }
+            }
         }
-        if (!tv) FramedListFades(u, more)
     }
+}
+
+/**
+ * List and Minimal Home's [names], faded out themselves under the top icons and over the hints while [more] lie past
+ * them (above, below): Home's rows have no ground there, so a band over the art ([HomeTopFade], [HomeBottomBand]) would
+ * end in a line across the picture.
+ */
+@Composable
+internal fun HomeNamesFade(u: HomeUnits, more: () -> Pair<Boolean, Boolean>, names: @Composable () -> Unit) {
+    val foot = (u.h - homeViewBottom(u)).dp
+    Box(
+        Modifier.fillMaxSize().padding(bottom = foot)
+            .nxEdgeFades(vertical = true, start = { false }, end = { more().second })
+            .nxEdgeFades(vertical = true, start = { more().first }, end = { false }, inset = homeDetailsTop(u).coerceAtLeast(0f).dp)
+            // The names' box keeps the hints' room at its foot itself.
+            .layout { m, c ->
+                val p = m.measure(c.copy(maxHeight = c.maxHeight + foot.roundToPx(), minHeight = 0))
+                layout(p.width, c.maxHeight) { p.place(0, 0) }
+            },
+    ) { names() }
 }
 
 @Composable
@@ -110,11 +132,10 @@ internal fun FramedListFades(u: HomeUnits, more: Pair<Boolean, Boolean>) {
 @Composable
 internal fun FramedListScreen(
     names: List<NxRow>, selection: () -> Int, onSelect: (Int) -> Unit, onOpen: (Int) -> Unit, onLongPress: ((Int) -> Unit)?,
-    modifier: Modifier = Modifier, artBox: Boolean = false, onPageRows: ((Int) -> Unit)? = null, onFrame: (HomeFrame) -> Unit = {},
+    modifier: Modifier = Modifier, artBox: Boolean = false, onPageRows: ((Int) -> Unit)? = null,
 ) {
     BoxWithConstraints(modifier.fillMaxSize()) {
         val frame = homeFrameHere(squareIsPortrait = true) ?: return@BoxWithConstraints
-        LaunchedEffect(frame, onFrame) { onFrame(frame) }
         val u = remember(frame) { homeUnits(frame) }
         var more by remember { mutableStateOf(false to false) }
         val endRoom = if (artBox) listArtLabelEnd(frame.w, nxPageInset().end.value, smallScreen()).dp else 0.dp

@@ -1,5 +1,6 @@
 package com.nxredux.mobile.ui.layouts
 
+import androidx.compose.runtime.staticCompositionLocalOf
 import com.nxredux.mobile.settings.CarouselArt
 import com.nxredux.mobile.ui.components.NX_SCROLL_FADE
 import kotlin.math.max
@@ -210,6 +211,19 @@ internal const val LEFT_MIX_SIDE_MIN = 0.47f
 internal const val LEFT_SQUARE_SHARE = 0.92f
 /** The selected card is at most this share of the body's width, so a Landscape card leaves its caption room. */
 internal const val LEFT_CARD_MAX_SHARE = 0.5f
+
+/**
+ * Whether a left-anchored row keeps room before its selection for the card before it to show, its own card lower for it:
+ * Carousel Home's, which opens in the middle of its row.
+ */
+internal val LocalLeftCarouselPeek = staticCompositionLocalOf { false }
+/** That room, and the selected card's height with it, dp. */
+internal const val LEFT_BEFORE_ROOM = 20f
+internal const val LEFT_PEEK_CARD_H = 184f
+/** With it a wide card's caption is nearer the card: this much of an even share of the page's spare height between them. */
+internal const val LEFT_PEEK_NAME_SPARE = 0.5f
+/** dp the row and its caption sit under their box's middle: the box starts beside the top icons, so this puts them midway between the icons and the hints. */
+internal const val LEFT_PEEK_DROP = 15f
 /**
  * The least dp of the side card the body's right edge cuts that shows, and that the edge hides: the edge's scroll fade
  * and a little more, so the fade lies over part of a card that reads as the next game, never over a gap or a sliver.
@@ -350,23 +364,26 @@ internal fun leftCarouselPlace(
     share: Float = 1f,   // of the size the card would get beside its caption ([LEFT_CUTOUT_SHARE], [LEFT_SQUARE_SHARE]), the rest split over and under
     sideMin: Float = LEFT_SIDE_MIN,   // the side items' least share before the caption goes under the row ([LEFT_MIX_SIDE_MIN])
     overH: Float = 0f,   // room for the line over the name ([LocalGameCaption]), dp: the side cards shrink for it
+    peek: Boolean = false,   // [LocalLeftCarouselPeek]
 ): LeftCarouselPlace {
     val aspect = cardAspect ?: (340f / 240f)
-    val (w, h) = cardInRoom(LEFT_CARD_MAX_SHARE * bodyW * share, (areaDp - 2 * LEFT_CARD_MARGIN).coerceAtLeast(0f) * share, aspect)
-    val top = (areaDp - h) / 2
+    val (w, h) = cardInRoom(LEFT_CARD_MAX_SHARE * bodyW * share, min((areaDp - 2 * LEFT_CARD_MARGIN).coerceAtLeast(0f) * share, if (peek) LEFT_PEEK_CARD_H else Float.MAX_VALUE), aspect)
+    val left = insetStart + if (peek) LEFT_BEFORE_ROOM else 0f
+    val top = (areaDp - h) / 2 + if (peek) LEFT_PEEK_DROP else 0f
     // The caption's room above the side cards, most wanted first: two name lines and the info row, two name lines, one
     // name line and the info row, one name line; the first whose side cards stay at least [LEFT_SIDE_MIN] of the
     // selected card wins.
     fun need(lines: Int, info: Int) = LEFT_CAPTION_DROP + lines * nameH + LEFT_CAPTION_ROW_GAP + info * (STACK_CAPTION_GAP.value + rowH)
     fun sideFor(n: Float) = if (h <= 0f) LEFT_SIDE_SCALE else minOf(LEFT_SIDE_SCALE, 1f - n / h)
-    val choice = listOf(LEFT_NAME_LINES to 1, LEFT_NAME_LINES to 0, 1 to 1, 1 to 0).firstOrNull { (l, i) -> sideFor(need(l, i)) >= sideMin }
+    // A lower card keeps room for one name line; a second one goes up past the card's top, where the page is empty.
+    val choice = if (peek) (1 to 1).takeIf { sideFor(need(1, 1)) >= sideMin } else listOf(LEFT_NAME_LINES to 1, LEFT_NAME_LINES to 0, 1 to 1, 1 to 0).firstOrNull { (l, i) -> sideFor(need(l, i)) >= sideMin }
     // No room beside the card for the info row: the card is too wide for a caption there, so it goes under the row.
-    if (choice == null || choice.second == 0) return leftUnderPlace(areaDp, bodyW, aspect, insetStart, insetEnd, nameH + overH, rowH)
+    if (choice == null || choice.second == 0) return leftUnderPlace(areaDp, bodyW, aspect, left, insetEnd, nameH, rowH, overH, peek)
     val lines = choice.first
-    val captionLeft = insetStart + w + LEFT_FIRST_GAP
+    val captionLeft = left + w + LEFT_FIRST_GAP
     val side = leftSidePeekScale(sideFor(need(lines, 1) + overH).coerceAtLeast(0f), w, bodyW - captionLeft, sideMin)
     return LeftCarouselPlace(
-        insetStart, top, w, h, side, captionLeft, top + LEFT_CAPTION_DROP, bodyW, lines, roomW = LEFT_CARD_MAX_SHARE * bodyW,
+        left, top, w, h, side, captionLeft, top + LEFT_CAPTION_DROP, bodyW, if (peek) LEFT_NAME_LINES else lines, roomW = LEFT_CARD_MAX_SHARE * bodyW,
     )
 }
 
@@ -374,23 +391,28 @@ internal fun leftCarouselPlace(
  * [leftCarouselPlace] for a wide card: the selected card at the page inset, under it the caption (one name line and a
  * kept info row, so the card never moves from game to game). The card fills the box with title-to-card, card-to-name
  * and info-to-tabs at the page's rhythm, then shrinks to [LEFT_WIDE_CARD_SHARE] of that (never wider than the body
- * less both insets), the freed room shared by the three gaps alike.
+ * less both insets), the freed room shared by the three gaps alike, or with [peek] by [LEFT_PEEK_NAME_SPARE] and [LEFT_PEEK_DROP].
  */
 private fun leftUnderPlace(
-    areaDp: Float, bodyW: Float, aspect: Float, insetStart: Float, insetEnd: Float, nameH: Float, rowH: Float,
+    areaDp: Float, bodyW: Float, aspect: Float, insetStart: Float, insetEnd: Float, nameH: Float, rowH: Float, overH: Float, peek: Boolean,
 ): LeftCarouselPlace {
     val top = LEFT_CARD_MARGIN
-    val caption = LEFT_UNDER_NAME_GAP + nameH + STACK_CAPTION_GAP.value + rowH
+    val caption = LEFT_UNDER_NAME_GAP + nameH + overH + STACK_CAPTION_GAP.value + rowH
     val fit = (areaDp - top - caption - LEFT_UNDER_BOTTOM).coerceAtLeast(0f)
+    // With [peek], sized as if a line stood over the name: a card filling that room too would hide the next one.
+    val cardFit = if (peek) (fit - (rowH + STACK_CAPTION_GAP.value - overH).coerceAtLeast(0f)).coerceAtLeast(0f) else fit
     val roomW = (bodyW - insetStart - insetEnd).coerceAtLeast(0f)
     // Never wider than a Landscape card here: a wide logo filling the width would outweigh its caption.
-    val cardW = cardInRoom(roomW, fit * LEFT_WIDE_CARD_SHARE, carouselCardAspect(CarouselArt.LANDSCAPE)).first
-    val (w, h) = cardInRoom(cardW, fit * LEFT_WIDE_CARD_SHARE, aspect)
-    val spare = (fit - h) / 3
-    val selTop = top + spare
-    val side = leftSidePeekScale(LEFT_SIDE_SCALE, w, bodyW - (insetStart + w + LEFT_FIRST_GAP))
+    val cardW = cardInRoom(roomW, cardFit * LEFT_WIDE_CARD_SHARE, carouselCardAspect(CarouselArt.LANDSCAPE)).first
+    val (w, h) = cardInRoom(cardW, cardFit * LEFT_WIDE_CARD_SHARE, aspect)
+    val toName = (cardFit - h) / 3 * if (peek) LEFT_PEEK_NAME_SPARE else 1f
+    // The room under the caption's own letters already counts as part of the drop.
+    val selTop = top + (fit - h - toName) / 2 + if (peek) LEFT_PEEK_DROP - LEFT_UNDER_BOTTOM else 0f
+    // With [peek] the card before and the one after show alike, so the selected one is in the middle.
+    val left = if (peek) (bodyW - w) / 2 else insetStart
+    val side = leftSidePeekScale(LEFT_SIDE_SCALE, w, bodyW - (left + w + LEFT_FIRST_GAP))
     return LeftCarouselPlace(
-        insetStart, selTop, w, h, side, insetStart, selTop + h + spare + LEFT_UNDER_NAME_GAP, bodyW, 1, under = true, roomW = cardW,
+        left, selTop, w, h, side, left, selTop + h + toName + LEFT_UNDER_NAME_GAP, bodyW, 1, under = true, roomW = cardW,
     )
 }
 

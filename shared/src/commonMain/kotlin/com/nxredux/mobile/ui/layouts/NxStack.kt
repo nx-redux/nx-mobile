@@ -263,7 +263,8 @@ internal fun StackCaption(
     val caption = LocalGameCaption.current
     val synopsis = caption?.takeIf { it.synopsisShown && !small }?.synopsis?.invoke()
     val reason = caption?.reason?.invoke()
-    val (details, played) = if (small) smallStackCaptionParts(info, reason, narrow = width < STACK_SMALL_ROW_MIN) else stackCaptionParts(info, wide)
+    val narrow = small && width < STACK_SMALL_ROW_MIN
+    val (details, played) = if (small) smallStackCaptionParts(info, reason, narrow) else stackCaptionParts(info, wide)
     val columnAlign = if (end) Alignment.End else Alignment.Start
     CaptionSynopsis(
         synopsis, infoStyle.copy(color = colors.hint, lineHeight = NxTextSizes.selectionSynopsisLine(infoStyle.fontSize)),
@@ -285,11 +286,13 @@ internal fun StackCaption(
         val lines = captionLines(caption, title)   // a hidden console line or name leaves no row
         val badged = rememberBadgedTitle(title, badge, nameStyle, 3, widthPx)!!   // [title] is not null here
         // Home's reason beside the console; in a narrow column a row of its own, so a long console never pushes it out.
-        val over = listOfNotNull(caption?.over?.invoke()?.takeIf { lines.over }, reason.takeUnless { small })
-        for (line in if (wide) listOf(over.joinToString(INFO_SEPARATOR)).filter { it.isNotEmpty() } else over) CaptionOverLine(line, infoStyle, maxLines = if (wide) 2 else 1)
+        val over = listOfNotNull((if (narrow) caption?.overShort?.invoke() else null) ?: caption?.over?.invoke()?.takeIf { lines.over }, reason.takeUnless { small })
+        for (line in if (wide) listOf(over.joinToString(INFO_SEPARATOR)).filter { it.isNotEmpty() } else over) CaptionOverLine(line, infoStyle, maxLines = 2)
         if (lines.name) Text(badged.text, color = colors.accent, maxLines = 3, overflow = TextOverflow.Ellipsis, style = nameStyle, inlineContent = badged.inlineContent)
         // The centred block may grow: "Next: <name>" may take its two lines whatever the body's room.
-        if (details.isNotEmpty()) CaptionInfoRows(details, infoStyle, 12.dp, avail = width.dp, spare = bodyH.dp)
+        // A card with no game wraps its line: wide art leaves it a narrow column on any screen.
+        if (details.all { row -> row.all { it.kind == InfoKind.COUNT } }) CaptionFittedRows(details.map { CaptionInfoRow(it, maxLines = 3) }, infoStyle, 12.dp)
+        else if (details.isNotEmpty()) CaptionInfoRows(details, infoStyle, 12.dp, avail = width.dp, spare = bodyH.dp)
     }
     }
 }

@@ -46,9 +46,7 @@ open class FakeAppSettings(
     override var lockWidgets = false
     override var widgetList = ""
     override var showNewShelf = true
-    override var showPickUpShelf = true
     override var showGameSuggestions = true
-    override var showNotStartedShelf = true
     override var showNetplayHint = true
     override var consoleArt = ConsoleArt.DEFAULT
     override var unselectedArt = com.nxredux.mobile.settings.UnselectedArt.DEFAULT
@@ -57,6 +55,7 @@ open class FakeAppSettings(
     override var homeListArt = GameListArt.DEFAULT
     override var homeGridArt = GridArt.DEFAULT
     override var homeCarouselArt = CarouselArt.DEFAULT
+    override var homeBadges = false
     override var homeCarouselBackdrop = true
     override var homeCarouselAlignment: VerticalListAlignment = VerticalListAlignment.DEFAULT
     override var carouselArt = CarouselArt.DEFAULT

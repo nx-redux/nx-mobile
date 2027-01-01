@@ -320,7 +320,8 @@ fun App(state: AppState, onPadEvent: (PadEvent) -> Unit = {}, keyboard: Boolean 
                             val split = settingsSplit(splitWindow())
                             LaunchedEffect(split) { state.onSettingsSplit(split) }
                             val tablet = settingsTablet(splitWindow(), menuBarHeight(), LocalInSkin.current)
-                            LaunchedEffect(tablet) { state.onSettingsTablet(tablet) }
+                            val across = settingsTablet(splitWindow(), 0.dp, LocalInSkin.current)
+                            LaunchedEffect(tablet, across) { state.onSettingsTablet(tablet, across) }
                             // Only a [NavStep] changes the key: every other screen change (a refresh, Settings, a menu) swaps the page in place.
                             val shown = remember { HashMap<Int, Screen>() }   // each page's screen as last shown, so the one sliding out keeps its own
                             val minimalMorph = remember { MinimalMorph() }   // where a Minimal morph to the next page starts
@@ -838,6 +839,7 @@ internal fun PageContent(
             state.dualMenu.collectAsState().value   // read so the page redraws in a game list's dual screen layout ([AppState.styleOf])
             state.layoutPicks.collectAsState().value   // and in a layout just picked
             val style = state.styleOf(s)   // this page's own: a page sliding out keeps its style while the next one's may differ
+            state.windowTablet.collectAsState().value   // a fold or a turn redraws it too
             val orientation = state.orientationOf(s)   // likewise its orientation
             // A Grid reports its columns only while its page is the one showing (a page sliding out never overwrites the count).
             // Equal, not the same object: a main menu tab's page laid out beside the one showing (its swipe's neighbour) holds an
@@ -884,7 +886,7 @@ internal fun PageContent(
                     val layoutChoices = remember(category) { category?.let(MenuTabLayouts::choices).orEmpty() }
                     val canLayout = state.settings.gameListLayoutOptions && layoutChoices.isNotEmpty()
                     val layoutInUse = category?.takeIf { layoutChoices.isNotEmpty() }?.let {
-                        MenuTabLayouts.indexOf(it, MenuStyles.styleOf(state.settings.menuStyles, it), MenuStyles.orientationOf(state.settings.menuOrientations, it), state.settings.homeCarouselAlignment)
+                        MenuTabLayouts.indexOf(it, MenuStyles.styleOf(state.settings.menuStyles, it), orientation, state.settings.homeCarouselAlignment)
                     }
                     val raPanelHome by state.raPanel.collectAsState()
                     val homeArt = state.artLayout.collectAsState().value
@@ -903,16 +905,15 @@ internal fun PageContent(
                         layoutKey = s.category, homeShown = remember(s) { state.homeTabOn },
                         onHomeLayout = onHomeLayout, homeView = homeView.value,
                         homeHeld = { homeHeld.value },
-                        // Most played's facts are its game's.
-                        homeGameInfo = { r -> (if (r == MainRow.MostPlayedCard) homeView.value.top?.game else r.game())?.let { homeShownGame(gameInfo[it.path], toggles.home) } },
-                        homeStored = { r -> homeRowGame(r, homeView.value)?.let { storedMeta.value[it.path] } },   // Most played's: its game's
-                        // Carousel Home's caption: a game's facts and synopsis as a game list's (Most played's are its game's),
+                        homeGameInfo = { r -> r.game()?.let { homeShownGame(gameInfo[it.path], toggles.home) } },
+                        homeStored = { r -> r.game()?.let { storedMeta.value[it.path] } },
+                        // Carousel Home's caption: a game's facts and synopsis as a game list's,
                         // Home's Info group picking what shows; none on two screens, where the top screen has the
                         // game's details (the reason line stays).
-                        homeFacts = { r -> if (homeDual.value) emptyList() else gameInfoFor(gameInfo, now, homeRowGame(r, homeView.value), full = true, meta()) },
-                        homeSynopsis = { r -> if (homeDual.value) null else homeRowGame(r, homeView.value)?.let { g -> firstParagraph(synopsisOf(meta().byPath[g.path]))?.let(::breakAfterHyphens) } },
+                        homeFacts = { r -> if (homeDual.value) emptyList() else gameInfoFor(gameInfo, now, r.game(), full = true, meta()) },
+                        homeSynopsis = { r -> if (homeDual.value) null else r.game()?.let { g -> firstParagraph(synopsisOf(meta().byPath[g.path]))?.let(::breakAfterHyphens) } },
                         homeNow = { now },
-                        homeListBoxed = homeArt.homeList.boxed,
+                        homeListBoxed = homeArt.homeList.boxed, homeBadges = homeArt.homeBadges,
                         homeGridLandscape = homeArt.homeGrid == GridArt.LANDSCAPE,
                         homeCarouselArt = homeArt.homeCarousel,
                         homeCarouselAlignment = homeArt.homeAlignment,
@@ -944,7 +945,7 @@ internal fun PageContent(
                             PageLayoutPanel(
                                 look = GameListLook.of(state.settings, category),
                                 spec = PageLayoutSpec.of(category),
-                                dual = state.dualMenu.collectAsState().value.let { state.acrossOnly(category) },
+                                dual = state.dualMenu.collectAsState().value.let { state.carouselAcross() },
                                 highlighted = at,
                                 onPick = state::pickLayoutItem, onStep = state::stepLayoutRow,
                                 onDismiss = state::closeLayoutMenu,
@@ -1064,7 +1065,7 @@ internal fun PageContent(
 internal fun GamesPage(state: AppState, s: Screen.Games, selection: State<ListSelection>, resume: State<ResumeInfo>, gameInfo: Map<String, GameInfo>, now: Long, live: Boolean = true) {
     state.layoutPicks.collectAsState().value   // read so the page redraws in a layout just picked ([AppState.styleOf])
     val style = state.styleOf(s)
-    val orientation = state.pageTablet.collectAsState().value.let { state.orientationOf(s) }   // read so a fold or turn redraws it
+    val orientation = state.windowTablet.collectAsState().value.let { state.orientationOf(s) }   // read so a fold or turn redraws it
     // A Grid reports its columns only while its page is the one showing (a page sliding out never overwrites the count).
     // The Games tab, as a main menu tab: its page beside the one showing in the pager holds an equal copy of the screen and
     // keeps it once it shows, so an equal screen counts, and new reporters when it starts showing make it report again.
@@ -1148,7 +1149,6 @@ internal fun GamesPage(state: AppState, s: Screen.Games, selection: State<ListSe
             synopsis = { current()?.game?.let { g -> firstParagraph(synopsisOf(meta().byPath[g.path]))?.let(::breakAfterHyphens) } },
             // A tablet's details area over the Grid and the Carousel, as Home's.
             tablet = remember(allInfo, signedIn, now) { TabletGameFacts({ allInfo[it.game.path] }, { storedMeta.value[it.game.path] }, signedIn, { now }) },
-            onFrame = state::onPageFrame,
             style = style, orientation = orientation, alignment = state.settings.gameListVerticalAlignment, onGridLayout = onGridLayout, onPageRows = onPageRows, layoutKey = s.source,
             artBox = artLayout.list.boxed,
             carouselArt = artLayout.carousel, gridArt = artLayout.grid,
@@ -1174,7 +1174,7 @@ internal fun GamesPage(state: AppState, s: Screen.Games, selection: State<ListSe
     NxOverlayExit(s.layoutMenu) { at ->
         PageLayoutPanel(
             look = GameListLook.of(state.settings), spec = PageLayoutSpec.GAME_LIST,
-            dual = dual || state.gameListsAcross(), highlighted = at,
+            dual = dual || state.carouselAcross(), highlighted = at,
             onPick = state::pickLayoutItem, onStep = state::stepLayoutRow,
             onDismiss = state::closeLayoutMenu,
             top = MENU_ICONS_TOP + MENU_ICONS_ROW - menuTopLift(),

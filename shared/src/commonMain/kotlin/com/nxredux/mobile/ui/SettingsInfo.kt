@@ -148,10 +148,7 @@ internal fun settingsInfo(row: SettingsRow, section: SettingsSection? = null): S
     )
     SettingsKind.MENU_STYLE -> quiet("How the ${row.category?.label ?: "tab"} tab lays out its items")
     SettingsKind.SHELF_SHOWN -> when (row.shelf) {
-        HomeShelf.NEW -> SettingText("Games found in the last 30 days", "Home's shelf of games found in the last 30 days")
-        HomeShelf.NOT_STARTED -> SettingText("Games you have never played")   // the line says it all: no info icon
-        HomeShelf.MOST_PLAYED -> SettingText("Games you have played the longest")
-        HomeShelf.PICK_UP -> SettingText("Games you last played over two weeks ago")
+        HomeShelf.NEW -> SettingText("Up to three games found in the last 30 days")   // the line says it all: no info icon
         HomeShelf.TRY -> SettingText(
             "Three games you have not played, on Home",
             "Three games of your library you have not played yet, well-loved ones first, after your pinned games. They " +
@@ -160,9 +157,9 @@ internal fun settingsInfo(row: SettingsRow, section: SettingsSection? = null): S
         else -> SettingText("")
     }
     SettingsKind.HOME_STATS -> SettingText(
-        "This month and Most played",
-        "Hide removes the This month card, and the Carousel's Most played, from Home, and their chips from the dock " +
-            "on a tablet; the games move up into their places. Game cards keep their play time and achievements: the Info rows above hide those.",
+        "This month's play time",
+        "Hide removes the This month card from Home, and on a tablet the This month chip from the dock; " +
+            "the games move up into their places. Game cards keep their play time and achievements: the Info rows above hide those.",
     )
     SettingsKind.MENU_ORIENTATION -> quiet("A Carousel scrolls across, or up and down")
     SettingsKind.CONTROLLER_ART -> quiet(
@@ -193,6 +190,11 @@ internal fun settingsInfo(row: SettingsRow, section: SettingsSection? = null): S
         "What each game shows in Home's Carousel",
         "As a game list's Carousel Art type, for Home alone: 3D box art, 2D box art, Wheel or Mix as cut-outs; Square, " +
             "Landscape or Portrait art as cards. The stat cards before Continue stay cards.",
+    )
+    SettingsKind.HOME_BADGES -> quiet(
+        "Why each row is on Home",
+        "In List and Minimal. On: a badge after each name says why it is there, as New or Try this, and App for a pinned " +
+            "app. Off: only the game you played last has one, Continue.",
     )
     SettingsKind.HOME_CAROUSEL_BACKDROP -> quiet(
         "The selected game's picture behind Home's Carousel",

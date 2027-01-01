@@ -99,8 +99,7 @@ class SettingsTouchRowsTest {
         assertFalse(settingsTouchRow(SettingsRow(SettingsKind.SAVES, "Saves"), null).adds)
     }
 
-    @Test fun pickUpAgainAndTheTopRowIconsDescribeThemselves() {
-        assertEquals("Games you last played over two weeks ago", settingsTouchRow(SettingsRow(SettingsKind.SHELF_SHOWN, "Pick up again", "Show", shelf = HomeShelf.PICK_UP), null).info)
+    @Test fun theTopRowIconsDescribeThemselves() {
         assertTrue("SELECT" in settingsTouchRow(SettingsRow(SettingsKind.RECENT_ICON, "Recent icon", "Show"), null).fullInfo)
         assertTrue("START" in settingsTouchRow(SettingsRow(SettingsKind.SEARCH_ICON, "Search icon", "Show"), null).fullInfo)
         val count = settingsTouchRow(SettingsRow(SettingsKind.TITLE_SHOWN, "Count", "Show", title = TitleKey(TitlePage.CONSOLES, TitleElement.COUNT)), null)
@@ -194,13 +193,11 @@ class SettingsTouchRowsTest {
     }
 
     @Test fun aKeptRowShowsItsShortLine() {
-        val shelf = settingsTouchRow(SettingsRow(SettingsKind.SHELF_SHOWN, "New shelf", shelf = HomeShelf.NEW), null)
-        assertEquals("Games found in the last 30 days", shelf.info); assertTrue(shelf.hasMoreInfo)
-        val notStarted = settingsTouchRow(SettingsRow(SettingsKind.SHELF_SHOWN, "Not started shelf", shelf = HomeShelf.NOT_STARTED), null)
-        assertEquals("Games you have never played", notStarted.info); assertFalse(notStarted.hasMoreInfo)   // the line alone: no info icon
+        val shelf = settingsTouchRow(SettingsRow(SettingsKind.SHELF_SHOWN, "New", shelf = HomeShelf.NEW), null)
+        assertEquals("Up to three games found in the last 30 days", shelf.info); assertFalse(shelf.hasMoreInfo)   // the line alone: no info icon
         val stats = settingsTouchRow(SettingsRow(SettingsKind.HOME_STATS, "Stats"), null)
-        assertEquals("This month and Most played", stats.info)
-        assertTrue("cards" in stats.detail && "tablet" in stats.detail && "stats strip" !in stats.detail, stats.detail)
+        assertEquals("This month's play time", stats.info)
+        assertTrue("card" in stats.detail && "tablet" in stats.detail && "stats strip" !in stats.detail, stats.detail)
         // All files access: a line only for the warning.
         assertEquals("", settingsInfo(SettingsRow(SettingsKind.ALL_FILES, "All files access")).line)
         assertEquals("Off: some ROM folders can't be read", settingsInfo(SettingsRow(SettingsKind.ALL_FILES, "All files access", note = "Off: some ROM folders can't be read")).line)
@@ -215,7 +212,8 @@ class SettingsTouchRowsTest {
         val rows = SettingsKind.entries.map { SettingsRow(it, "x") } + listOf(
             SettingsRow(SettingsKind.TAB_SHOWN, "x", category = MenuCategory.COLLECTIONS),
             SettingsRow(SettingsKind.MENU_STYLE, "x", category = MenuCategory.COLLECTIONS),
-            SettingsRow(SettingsKind.SHELF_SHOWN, "x", shelf = HomeShelf.NOT_STARTED),
+            SettingsRow(SettingsKind.SHELF_SHOWN, "x", shelf = HomeShelf.NEW),
+            SettingsRow(SettingsKind.SHELF_SHOWN, "x", shelf = HomeShelf.TRY),
             SettingsRow(SettingsKind.HINT_SHOWN, "x", hint = NxButton.SELECT),
             SettingsRow(SettingsKind.BUTTON_LAYOUT_ORIENTATION, "x", landscape = true),
             SettingsRow(SettingsKind.DEFAULT_TAG, "x", enabled = false),

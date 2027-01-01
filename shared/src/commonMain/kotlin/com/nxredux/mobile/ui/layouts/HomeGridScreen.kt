@@ -254,17 +254,17 @@ internal fun HomeTvDetails(
     val kind = homeKindOf(row) ?: return
     val colors = LocalNxColors.current
     val font = LocalNxFont.current
-    val facts = homeFacts(row, stats, signedIn, view.libraryGames, view.libraryConsoles, view.top?.system?.displayName)
-    val game = row is MainRow.Continue || row is MainRow.Pin || row is MainRow.Shelf || row == MainRow.MostPlayedCard
+    val facts = homeFacts(row, stats, signedIn, view.libraryGames, view.libraryConsoles)
+    val game = row is MainRow.Continue || row is MainRow.Pin || row is MainRow.Shelf
     val line = if (game) homeTvLine(facts.console, stored(row)) else listOfNotNull(facts.console, facts.time).plus(facts.extra).joinToString(" · ")
     TvDetailsBlock(
-        u, name = if (u.homeGrid) homeGridName(row, stats) else homeTopName(row, stats), line = line,
+        u, name = if (u.homeGrid) homeGridName(row) else homeTopName(row), line = line,
         synopsis = if (game) firstParagraph(synopsisOf(stored(row)))?.let(::breakAfterHyphens) else null,
         stats = if (game) homeTvStats(gameInfo(row), signedIn, now()) else null, centred = centred,
-        badge = homeTopBadge(row, view),
+        badge = homeTopBadge(row),
         head = {
             HomeKindBadge(kind, toolKind = (row as? MainRow.PinnedTool)?.row?.kind)
-            Text(if (u.homeGrid && kind == HomeKind.ALL_GAMES) "Library" else kind.word, color = colors.hint, fontFamily = font, fontWeight = FontWeight.SemiBold, fontSize = NxTextSizes.selectionFacts(), maxLines = 1)
+            Text(if (kind == HomeKind.ALL_GAMES) "Library" else kind.word, color = colors.hint, fontFamily = font, fontWeight = FontWeight.SemiBold, fontSize = NxTextSizes.selectionFacts(), maxLines = 1)
         },
     ) {
         if (row == MainRow.MonthCard && !centred) HomeMonthGrid(monthCells, lit = true, cell = 22.dp, gap = 5.dp, modifier = Modifier.align(Alignment.TopEnd).padding(top = 64.dp).size((7 * 22 + 6 * 5).dp, (5 * 22 + 4 * 5).dp))
@@ -338,7 +338,7 @@ private fun HomeGridDetails(
         Modifier.homeNameLine(u, u.insetStart.dp, menuTopWordsEnd(icons, u.insetEnd.dp)),
         contentAlignment = Alignment.CenterStart,
     ) {
-        HomeNameOverReason(homeGridName(row, stats), facts, nameShown = title.name, badge = homeTopBadge(row, view))
+        HomeNameOverReason(homeGridName(row), facts, nameShown = title.name, badge = homeTopBadge(row))
     }
 }
 

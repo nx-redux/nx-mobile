@@ -434,7 +434,11 @@ class AppStateGameListLayoutTest : AppStateRig() {
         assertEquals(MenuCategory.HOME, assertIs<Screen.Systems>(state.screen.value).category)
         state.openSearch()            // search blocked while the panel is open
         assertNull(assertIs<Screen.Systems>(state.screen.value).search)
-        state.onButton(NxButton.DOWN) // Minimal has no value rows: DOWN stays
+        state.onButton(NxButton.DOWN) // Minimal's one value row, Show badge
+        assertEquals(LayoutPanelItem(LayoutSection.BADGES), panel())
+        state.onButton(NxButton.LEFT)
+        assertTrue(settings.homeBadges)
+        state.onButton(NxButton.UP)
         assertEquals(cell(3), panel())
         repeat(3) { state.onButton(NxButton.LEFT) }
         assertEquals(cell(0), panel())

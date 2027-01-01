@@ -12,7 +12,7 @@ import com.nxredux.mobile.ui.layouts.homeListTopPx
 import com.nxredux.mobile.ui.layouts.homeListViewport
 import kotlin.test.Test
 import kotlin.test.assertEquals
-import kotlin.test.assertNull
+import kotlin.test.assertTrue
 
 class HomeListRowsTest {
     private val gb = SystemFolder("Game Boy", "GB", null, emptyList(), null, null, "Game Boy (GB)", false)
@@ -23,18 +23,16 @@ class HomeListRowsTest {
     private val c = g("Bomberman")
     private val t1 = ToolRow(ToolKind.SETTINGS, "Settings", null)
 
-    @Test fun games_carry_their_reason_tag() {
-        val rows = homeListRows(listOf(
-            cont, MainRow.Pin(a), MainRow.Shelf(c, HomeShelf.NEW, "5m"),
-            MainRow.Shelf(a, HomeShelf.MOST_PLAYED, "2h"), MainRow.Shelf(c, HomeShelf.NOT_STARTED),
-            MainRow.Shelf(c, HomeShelf.PICK_UP), MainRow.PinnedTool(t1), MainRow.PickAGame,
-        ))
-        assertEquals(listOf("Continue", null, "New", "2h", "Not started", null, "App", null), rows.map { it.tag })
-        assertEquals(cont.entry.game.shownName, rows[0].label)
-        assertEquals(t1.label, rows[6].label)
-        assertNull(rows[2].secondary)
-        assertNull(rows[6].secondary)
-        assertEquals("Pick a game", rows[7].label)
+    @Test fun rows_carry_why_they_are_there() {
+        val home = listOf(cont, MainRow.Pin(a), MainRow.Shelf(c, HomeShelf.TRY), MainRow.Shelf(a, HomeShelf.NEW), MainRow.PinnedTool(t1), MainRow.ShowOthers, MainRow.AllGames, MainRow.PickAGame)
+        val rows = homeListRows(home)
+        assertEquals(listOf("Continue", null, "Try this", "New", "App", null, null, null), rows.map { it.tag })
+        assertEquals(listOf(cont.entry.game.shownName, a.game.shownName, c.game.shownName, a.game.shownName, t1.label, "Show others", "Browse all games", "Pick a game"), rows.map { it.label })
+        assertTrue(rows.all { it.secondary == null })
+        // Show badge off: Continue's alone stays.
+        val plain = homeListRows(home, badges = false)
+        assertEquals(listOf("Continue") + List(home.size - 1) { null }, plain.map { it.tag })
+        assertEquals(rows.map { it.label }, plain.map { it.label })
     }
 
     @Test fun the_viewport_holds_whole_rows() {

@@ -39,14 +39,14 @@ class HomePicksTest {
         assertEquals(picksOf(lib, 7), picksOf(lib.shuffled(), 7))
         assertTrue(picksOf(lib, 7) != picksOf(lib, 8))
     }
-    @Test fun aKeptPoolFollowsTheTakenGamesTheDayAndTheLibrary() = runTest {
-        val lib = listOf(g("Metroid Fusion (USA)"), g("Golden Sun (USA)")); val systems = listOf(gba); var built = 0
+    @Test fun aKeptPoolFollowsTheTakenGamesAndTheLibraryAndStaysUntilTheNextDaysIsReady() = runTest {
+        val lib = listOf(g("Metroid Fusion (USA)"), g("Golden Sun (USA)")); val systems = listOf(gba)
         val cache = HomePicksCache()
-        fun picks(taken: Set<String>, day: Long = 1, of: List<SystemFolder> = systems) = cache.picks(of, day, taken) { built++; lib }.size
+        assertEquals(emptyList(), cache.picks(systems, emptySet()))
         cache.prepare(systems, 1, lib, EmptyCoroutineContext)
-        assertEquals(2, picks(emptySet())); assertEquals(1, picks(setOf(lib[0].game.path))); assertEquals(0, built)
-        picks(emptySet(), day = 2); assertEquals(1, built)
-        picks(emptySet(), day = 2, of = listOf(gba)); assertEquals(2, built)
+        assertTrue(cache.ready(systems, 1)); assertTrue(!cache.ready(systems, 2)); assertTrue(!cache.ready(listOf(gba), 1))
+        assertEquals(2, cache.picks(systems, emptySet()).size); assertEquals(1, cache.picks(systems, setOf(lib[0].game.path)).size)
+        assertEquals(emptyList(), cache.picks(listOf(gba), emptySet()))
     }
     @Test fun showOthersTurnsToTheNextOnesAndRound() {
         val lib = (0..4).map { g("$it") }

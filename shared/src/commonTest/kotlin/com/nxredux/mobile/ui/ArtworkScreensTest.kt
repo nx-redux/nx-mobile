@@ -674,7 +674,7 @@ class ArtworkScreensTest {
 
     @Test fun a_game_lacking_only_its_info_is_counted_fetched_by_console_and_then_has_its_details() = runTest {
         val png = byteArrayOf(1)
-        val r = rig(info = true, media = mapOf("box2d/Tetris.png" to png, "screenshot/Tetris.png" to png, "box2d/Zelda.jpg" to png, "screenshot/Zelda.jpg" to png))
+        val r = rig(info = true, media = mapOf("box2d/Tetris.png" to png, "screenshot/Tetris.png" to png, "box2d/Zelda.jpg" to png, "screenshot/Zelda.jpg" to png), stored = { fetchGameInfo = false })   // no lookup over Home
         r.state.openArtwork()
         advanceUntilIdle()
         r.state.pick(ArtworkAction.FETCH_BY_CONSOLE)
@@ -1172,11 +1172,12 @@ class ArtworkScreensTest {
 
     // The top screen's details: the highlighted game's info is looked up once the highlight rests, then shown.
     @Test fun details_show_fetched_info() = runTest {
-        val r = rig(info = true)
+        val r = rig(info = true, stored = { fetchGameInfo = false })   // off over Home, whose first suggestion is looked up too
         r.http.on("romnom=Mario.gba", com.nxredux.mobile.scraper.Scrape.json(
             """{"response":{"jeu":{"id":"7","synopsis":[{"langue":"en","text":"A plumber."}],"dates":[{"region":"us","text":"2001-06-11"}],"medias":[]}}}""",
         ))
         r.state.onDualMenu(true); advanceUntilIdle()
+        r.settings.fetchGameInfo = true
         r.state.openConsole("GBA")
         runCurrent()
         assertEquals("Mario.gba", r.state.topDetails.value?.entry?.game?.fileName)
@@ -1254,10 +1255,11 @@ class ArtworkScreensTest {
     // One screen, no top details: the highlighted game of a game list is still looked up once the highlight rests, and
     // its facts land in the game list's meta (a Carousel's caption, a Grid tile's details).
     @Test fun a_game_lists_highlight_is_looked_up_on_one_screen_too() = runTest {
-        val r = rig(info = true)
+        val r = rig(info = true, stored = { fetchGameInfo = false })   // off over Home, whose first suggestion is looked up too
         r.http.on("romnom=Mario.gba", com.nxredux.mobile.scraper.Scrape.json(
             """{"response":{"jeu":{"id":"7","synopsis":[{"langue":"en","text":"A plumber."}],"dates":[{"region":"us","text":"2001-06-11"}],"medias":[]}}}""",
         ))
+        r.settings.fetchGameInfo = true
         r.state.openConsole("GBA")
         runCurrent()
         assertNull(r.state.topDetails.value)                                   // no second screen

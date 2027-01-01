@@ -3,9 +3,17 @@ package com.nxredux.mobile.ui.layouts
 import com.nxredux.mobile.ui.components.LocalCarouselWhole
 import com.nxredux.mobile.ui.components.LocalNxTapOpens
 import com.nxredux.mobile.ui.homeStripRow
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxScope
+import androidx.compose.ui.Alignment
+import com.nxredux.mobile.ui.games.nxEasedFade
+import com.nxredux.mobile.ui.games.SHOW_OTHERS
+import com.nxredux.mobile.ui.theme.LocalNxColors
+import com.nxredux.mobile.ui.games.HomeActionCard
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
@@ -32,16 +40,15 @@ import com.nxredux.mobile.ui.components.LocalHomeRing
 import com.nxredux.mobile.ui.gameGridTiles
 import com.nxredux.mobile.ui.games.HomeAllGamesCard
 import com.nxredux.mobile.ui.games.HomeMonthCard
-import com.nxredux.mobile.ui.games.HomeMostPlayedCard
 import com.nxredux.mobile.ui.games.HomeWelcomeCard
 import com.nxredux.mobile.ui.games.gamePictures
 import com.nxredux.mobile.ui.games.homeMoreLabel
-import com.nxredux.mobile.ui.games.homeMostPlayedCardName
 import com.nxredux.mobile.ui.games.homeCaptionLine
 import com.nxredux.mobile.ui.games.homeStackInfo
 import com.nxredux.mobile.ui.games.homeStackReason
 import com.nxredux.mobile.ui.games.homeTopBadge
 import com.nxredux.mobile.ui.games.homeTopName
+import com.nxredux.mobile.ui.games.shortConsoleName
 import com.nxredux.mobile.ui.listed
 import com.nxredux.mobile.ui.shownInfo
 
@@ -167,24 +174,28 @@ internal fun HomeCarouselScreen(
         val mosaic = remember(view.newest, portrait) { view.newest.map { gamePictures(it, null, portrait) } }
         val longPress = onLongPress?.let { lp -> remember(rows, lp, tabMenu) { { i: Int -> if (homeCarouselMenu(rows.getOrNull(i), tabMenu)) lp(i) } } }
         val onTool = remember(items) { { items.getOrNull(focus())?.let(::homeStripRow) == true } }
-        val title = remember(items, stats) { { items.getOrNull(focus())?.let { homeTopName(it, stats) } } }
-        val console = remember(items, view.top) {
+        val title = remember(items) { { items.getOrNull(focus())?.let { homeTopName(it) } } }
+        val console = remember(items) {
             {
                 when (val r = items.getOrNull(focus())) {
                     is MainRow.PinnedTool -> PINNED_APP_LABEL
                     is MainRow.MoreTools -> homeMoreLabel(r.count)
-                    MainRow.MostPlayedCard -> view.top?.system?.displayName
                     else -> r?.listed()?.system?.displayName
                 }
             }
         }
-        val badge = remember(items, view.top) { { items.getOrNull(focus())?.takeUnless(::homeStripRow)?.let { homeTopBadge(it, view) } } }
+        val consoleShort = remember(items) { { items.getOrNull(focus())?.takeUnless(::homeStripRow)?.listed()?.system?.let(::shortConsoleName) } }
+        val badge = remember(items) { { items.getOrNull(focus())?.takeUnless(::homeStripRow)?.let { homeTopBadge(it) } } }
         // Read through states, not keys: the caller's lambdas change with every refresh of the game info or the clock, and
         // a key would rebuild every lambda below with them; this way only what shows the line reads it again.
         val latestGameInfo by rememberUpdatedState(gameInfo)
         val latestNow by rememberUpdatedState(now)
         val shown = LocalLauncherChrome.current.toggles.home
         val pick = remember { listOf(InfoLine(InfoKind.COUNT, PICK_A_GAME)) }
+        val homeTitle = LocalLauncherChrome.current.toggles.title(TitlePage.HOME)
+        // Wide art has its caption under it, with the width for the console and the reason on one line; beside a taller
+        // card that line would be cut, so there the console goes over the name.
+        val oneLine = !stack && (art == CarouselArt.WHEEL || art == CarouselArt.LANDSCAPE)
         // A vertical stack's rows under the name; a horizontal row's one line.
         val info = remember(items, stats, facts, shown) {
             {
@@ -195,12 +206,15 @@ internal fun HomeCarouselScreen(
                 }
             }
         }
-        val line = remember(items, stats) {
+        val line = remember(items, stats, console, homeTitle, oneLine) {
             {
                 when (val r = items.getOrNull(focus())) {
                     null -> emptyList()
                     MainRow.PickAGame -> pick
-                    else -> if (homeStripRow(r)) emptyList() else homeCaptionLine(r, latestGameInfo(r), stats, latestNow())
+                    else -> {
+                        val from = console().takeIf { oneLine && homeTitle.console }
+                        if (homeStripRow(r)) listOfNotNull(from?.let { InfoLine(InfoKind.COUNT, it) }) else homeCaptionLine(r, latestGameInfo(r), stats, latestNow(), from)
+                    }
                 }
             }
         }
@@ -210,9 +224,7 @@ internal fun HomeCarouselScreen(
         val selectCard = remember(cards, focus, onSelect) { { c: Int -> if (c != cards.groupCard || focus() !in cards.group) onSelect(cards.rowOf(c)) } }
         val openCard = remember(cards, onOpen) { { c: Int -> if (c != cards.groupCard) onOpen(cards.rowOf(c)) } }
         val pressCard = longPress?.let { lp -> remember(cards, lp) { { c: Int -> if (c != cards.groupCard) lp(cards.rowOf(c)) } } }
-        val homeTitle = LocalLauncherChrome.current.toggles.title(TitlePage.HOME)
-        val dual = LocalDualMenu.current
-        val override: (Int) -> (@Composable () -> Unit)? = remember(items, cards, homeTitle, dual, view, stats, ctx.monthCells, ctx.mostPictures, mosaic, mode, tapOpens, onSelect, onOpen, longPress) {
+        val override: (Int) -> (@Composable () -> Unit)? = remember(items, cards, view, ctx.monthCells, mosaic, mode, tapOpens, onSelect, onOpen, longPress) {
             { c ->
                 val i = cards.rowOf(c)
                 if (c == cards.groupCard) (@Composable {
@@ -221,14 +233,14 @@ internal fun HomeCarouselScreen(
                         HomeToolsGroup(items, cards.group, selection, onSelect, onOpen, longPress, Modifier.fillMaxSize())
                     }
                 }) else when (items.getOrNull(i)) {
-                    MainRow.AllGames, MainRow.MostPlayedCard, MainRow.MonthCard, MainRow.PickAGame -> (@Composable {
+                    MainRow.AllGames, MainRow.MonthCard, MainRow.ShowOthers, MainRow.PickAGame -> (@Composable {
                         HomeLitSquare(i, selection) { lit ->
                             val tint = homeArtTint(mode, lit, selection() < ctx.end)
                             val at = Modifier.fillMaxSize()
                             when (val row = items[i]) {
                                 MainRow.AllGames -> HomeAllGamesCard(view.libraryGames, view.libraryConsoles, mosaic, lit, tint, held(), at)
-                                MainRow.MostPlayedCard -> HomeMostPlayedCard(homeMostPlayedCardName(stats, names = homeTitle.name && !dual), view.strip?.most?.time, ctx.mostPictures, lit, tint, held(), at)
                                 MainRow.MonthCard -> view.strip?.let { HomeMonthCard(it, ctx.monthCells, lit, at) }
+                                MainRow.ShowOthers -> HomeActionCard(row, SHOW_OTHERS, "Swap picks", lit, at)
                                 else -> HomeWelcomeCard(view.libraryGames, lit, at)
                             }
                         }
@@ -238,16 +250,17 @@ internal fun HomeCarouselScreen(
             }
         }
         val reason = remember(items, stats) { { items.getOrNull(focus())?.let { homeStackReason(it, stats, latestNow()) } } }
-        val caption = remember(console, reason, synopsis, tv, shown, homeTitle, onTool) {
+        val caption = remember(console, consoleShort, reason, synopsis, tv, oneLine, shown, homeTitle, onTool) {
             GameCaption(
-                console.takeIf { homeTitle.console },
+                console.takeIf { !oneLine && homeTitle.console },
                 synopsis = { if (onTool()) null else items.getOrNull(focus())?.let(synopsis) }, hidden = tv,
                 synopsisShown = shown.description, nameShown = homeTitle.name, reason = reason,
+                overShort = consoleShort.takeIf { homeTitle.console },
             )
         }
         val box = if (tv) tvCarouselBox(u, hasDock = true) else carouselBox(u)
         val rowFocused = { selection() < ctx.end }
-        CompositionLocalProvider(LocalGameCaption provides caption, LocalHomeRing provides false, LocalCarouselWhole provides whole, LocalNxTapOpens provides cardOpens, LocalCarouselBoxSlack provides if (tv) 0f else homeCarouselBoxSlack(u)) {
+        CompositionLocalProvider(LocalGameCaption provides caption, LocalHomeRing provides false, LocalCarouselWhole provides whole, LocalNxTapOpens provides cardOpens, LocalLeftCarouselPeek provides !u.topRow, LocalCarouselBoxSlack provides if (tv) 0f else homeCarouselBoxSlack(u)) {
             GameCarouselRow(
                 cardArt = art.card,
                 vertical = stack,
@@ -267,7 +280,8 @@ internal fun HomeCarouselScreen(
                 cardAspect = carouselCardAspect(art), itemOverride = override, rowFocused = rowFocused,
             )
         }
-        if (!tv) CarouselGrounds(u, stack, card, cards.count)
+        if (!u.topRow) CarouselVignettes(u)
+        else if (!tv) CarouselGrounds(u, stack, card, cards.count)
     }
 }
 
@@ -300,5 +314,22 @@ internal fun CarouselGrounds(u: HomeUnits, vertical: Boolean, index: () -> Int, 
     if (vertical && i > 0) HomeTopFade(homeDetailsTop(u), top = homeTopFadeTop(u))
     HomeBottomBand(u, fade = vertical && i < count - 1)
 }
+
+/**
+ * Carousel Home's edges with no top row: black easing in to the top and the bottom alike, under the icons and the hints,
+ * so nothing cuts a Backdrop picture or a card passing under them in a line.
+ */
+@Composable
+internal fun BoxScope.CarouselVignettes(u: HomeUnits) {
+    val ground = LocalNxColors.current.background
+    val room = Modifier.fillMaxWidth().height(carouselVignette(u.h).dp)
+    Box(room.align(Alignment.TopCenter).offset(y = -homeTopRowRoom(u).dp).nxEasedFade(ground, CAROUSEL_VIGNETTE_ALPHA, fromTop = true))
+    Box(room.align(Alignment.BottomCenter).nxEasedFade(ground, CAROUSEL_VIGNETTE_ALPHA))
+}
+
+/** How far a vignette reaches into a page [h] tall. */
+internal fun carouselVignette(h: Float): Float = (h / 8f).coerceIn(46f, 72f)
+
+private const val CAROUSEL_VIGNETTE_ALPHA = 0.78f
 
 internal const val PINNED_APP_LABEL = "Pinned App"

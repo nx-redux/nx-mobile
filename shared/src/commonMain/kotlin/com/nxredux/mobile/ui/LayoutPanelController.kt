@@ -16,8 +16,8 @@ import kotlinx.coroutines.flow.asStateFlow
 internal interface LayoutPanelHost {
     /** Something over the page has the pad: SELECT + Left / Right does nothing ([AppState.layoutStepBlocked]). */
     fun layoutStepBlocked(): Boolean
-    fun gameListsAcross(): Boolean
-    fun acrossOnly(category: MenuCategory): Boolean
+    /** Every Carousel only runs across ([AppState.carouselAcross]). */
+    fun carouselAcross(): Boolean
     /** The art layout the screens draw follows the settings again. */
     fun syncArtLayout()
     fun rebuildHomeTab()
@@ -75,7 +75,7 @@ internal class LayoutPanelController(
         val (all, at, across) = when (val s = _screen.value) {
             is Screen.Games -> {
                 if (s.menu != null || s.search != null || s.layoutMenu != null) return
-                Triple(GameListLayouts.steps, GameListLayouts.stepIndex(st.gameListStyle, st.gameListOrientation, st.gameListVerticalAlignment), host.gameListsAcross())
+                Triple(GameListLayouts.steps, GameListLayouts.stepIndex(st.gameListStyle, st.gameListOrientation, st.gameListVerticalAlignment), host.carouselAcross())
             }
             is Screen.Systems -> {
                 val category = s.category ?: return
@@ -83,7 +83,7 @@ internal class LayoutPanelController(
                 Triple(
                     MenuTabLayouts.choices(category),
                     MenuTabLayouts.indexOf(category, MenuStyles.styleOf(st.menuStyles, category), MenuStyles.orientationOf(st.menuOrientations, category), st.homeCarouselAlignment),
-                    host.acrossOnly(category),
+                    host.carouselAcross(),
                 )
             }
             else -> return
@@ -114,9 +114,9 @@ internal class LayoutPanelController(
     private data class LayoutTarget(val category: MenuCategory?, val spec: PageLayoutSpec, val look: GameListLook, val across: Boolean)
 
     private fun layoutTarget(screen: Screen = _screen.value): LayoutTarget? = when (screen) {
-        is Screen.Games -> LayoutTarget(null, PageLayoutSpec.GAME_LIST, GameListLook.of(deps.settings), host.gameListsAcross())
+        is Screen.Games -> LayoutTarget(null, PageLayoutSpec.GAME_LIST, GameListLook.of(deps.settings), host.carouselAcross())
         is Screen.Systems -> screen.category?.takeIf { MenuTabLayouts.choices(it).isNotEmpty() }?.let { c ->
-            LayoutTarget(c, PageLayoutSpec.of(c), GameListLook.of(deps.settings, c), host.acrossOnly(c))
+            LayoutTarget(c, PageLayoutSpec.of(c), GameListLook.of(deps.settings, c), host.carouselAcross())
         }
         else -> null
     }
@@ -169,6 +169,7 @@ internal class LayoutPanelController(
                     else -> applyGameListLayout(row, art = target.look.arts[next])
                 }
                 LayoutSection.BACKDROP -> applyGameListLayout(row, backdrop = next == 0)
+                LayoutSection.BADGES -> Unit   // Home's alone
             }
             return
         }
@@ -190,6 +191,11 @@ internal class LayoutPanelController(
             }
             LayoutSection.BACKDROP -> {
                 deps.settings.homeCarouselBackdrop = next == 0
+                host.syncArtLayout()
+                applyMenuTabLayout(c, row)
+            }
+            LayoutSection.BADGES -> {
+                deps.settings.homeBadges = next == 0
                 host.syncArtLayout()
                 applyMenuTabLayout(c, row)
             }

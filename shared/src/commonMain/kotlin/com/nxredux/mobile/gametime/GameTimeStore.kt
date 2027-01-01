@@ -216,7 +216,7 @@ class GameTimeStore(
          * database never closes a session a game in another process is still touching.
          */
         const val STALE_MS = 3 * TOUCH_MS
-        /** How many top games [window] lists ([WindowTotals.tops]; Home's strip reads only the first, [WindowTotals.top], as Most played). */
+        /** How many top games [window] lists ([WindowTotals.tops]). */
         const val TOP_GAMES = 3
     }
 }

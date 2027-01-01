@@ -107,6 +107,8 @@ internal interface SettingsRowsHost {
     fun netplayAvailable(): Boolean
     /** Settings' window is a tablet's: the Info groups have nothing to set there. */
     fun settingsTablet(): Boolean
+    /** Every Carousel only runs across ([AppState.carouselAcross]). */
+    fun carouselAcross(): Boolean
     fun showNotice(text: String)
     fun refreshSettings()
     /** A Download Play switch changed: the empty DS / 3DS consoles and the main menu follow. */
@@ -387,6 +389,7 @@ internal class SettingsRows(
             // Art types: only the fetched ones (Apps → Artwork → Art to fetch), and the one in use.
             SettingsKind.LIST_ART -> cycle(s.offeredListArts(s.gameListArt), s.gameListArt, { it.label }) { s.gameListArt = it }
             SettingsKind.HOME_LIST_ART -> cycle(s.offeredListArts(s.homeListArt), s.homeListArt, { it.label }) { s.homeListArt = it }
+            SettingsKind.HOME_BADGES -> flip(s.homeBadges) { s.homeBadges = it }
             SettingsKind.HOME_GRID_ART -> cycle(GridArt.entries, s.homeGridArt, { it.label }) { s.homeGridArt = it }
             SettingsKind.HOME_CAROUSEL_ART -> cycle(s.offeredCarouselArts(s.homeCarouselArt), s.homeCarouselArt, { it.label }) { s.homeCarouselArt = it }
             SettingsKind.HOME_CAROUSEL_BACKDROP -> flip(s.homeCarouselBackdrop) { s.homeCarouselBackdrop = it }
@@ -409,14 +412,11 @@ internal class SettingsRows(
                     }
                 }
             }
-            // A shelf's Show / Hide: Home is rebuilt without (or with) it.
+            // Home is rebuilt without (or with) those games.
             SettingsKind.SHELF_SHOWN -> row.shelf?.let { shelf ->
                 flip(shelfShown(shelf), show = true, after = { host.rebuildHomeTab(); host.refreshSettings() }) { on ->
                     when (shelf) {
                         HomeShelf.NEW -> s.showNewShelf = on
-                        HomeShelf.NOT_STARTED -> s.showNotStartedShelf = on
-                        HomeShelf.MOST_PLAYED -> s.showMostPlayedShelf = on
-                        HomeShelf.PICK_UP -> s.showPickUpShelf = on
                         HomeShelf.TRY -> s.showGameSuggestions = on
                         HomeShelf.RECENT -> Unit
                     }
@@ -654,45 +654,45 @@ internal class SettingsRows(
         val appIcons = SettingsRow(SettingsKind.APP_ICONS, "App icons", s.appIconStyle.label).takeIf { c == MenuCategory.TOOLS }
         if (!on) return listOfNotNull(visible, appIcons)
         val style = MenuStyles.styleOf(s.menuStyles, c)
+        val turns = style == MenuStyle.CAROUSEL && !host.carouselAcross()
         val orientation = SettingsRow(SettingsKind.MENU_ORIENTATION, "Orientation", "", category = c)
+        val badges = SettingsRow(SettingsKind.HOME_BADGES, SHOW_BADGE, onOff(s.homeBadges))
         val options = when (c) {
             MenuCategory.HOME -> when {
-                style == MenuStyle.LIST -> listOf(SettingsRow(SettingsKind.HOME_LIST_ART, "List art", s.homeListArt.label))
-                style == MenuStyle.GRID -> listOf(
-                    SettingsRow(SettingsKind.HOME_GRID_ART, "Art type", s.homeGridArt.label),
-                    SettingsRow(SettingsKind.SHELF_SHOWN, "Game suggestions", showHide(s.showGameSuggestions), shelf = HomeShelf.TRY),
+                style == MenuStyle.LIST -> listOf(
+                    SettingsRow(SettingsKind.HOME_LIST_ART, "List art", s.homeListArt.label),
+                    badges,
                 )
+                style == MenuStyle.MINIMAL -> listOf(badges)
+                style == MenuStyle.GRID -> listOf(SettingsRow(SettingsKind.HOME_GRID_ART, "Art type", s.homeGridArt.label))
                 MenuStyles.isCarousel(style) -> listOfNotNull(
-                    orientation.copy(secondary = sidedOrientation(MenuStyles.orientationOf(s.menuOrientations, c), s.homeCarouselAlignment).label).takeIf { style == MenuStyle.CAROUSEL },
+                    orientation.copy(secondary = sidedOrientation(MenuStyles.orientationOf(s.menuOrientations, c), s.homeCarouselAlignment).label).takeIf { turns },
                     SettingsRow(SettingsKind.HOME_CAROUSEL_ART, "Art type", s.homeCarouselArt.label),
                     SettingsRow(SettingsKind.HOME_CAROUSEL_BACKDROP, "Backdrop", onOff(s.homeCarouselBackdrop)),
                 )
                 else -> emptyList()
             }
             else -> listOfNotNull(
-                orientation.copy(secondary = orientationLabel(MenuStyles.orientationOf(s.menuOrientations, c))).takeIf { MenuStyles.tabTurns(c) && style == MenuStyle.CAROUSEL },
+                orientation.copy(secondary = orientationLabel(MenuStyles.orientationOf(s.menuOrientations, c))).takeIf { MenuStyles.tabTurns(c) && turns },
                 // List and Carousel; the Grid has no controllers, Minimal no art.
                 SettingsRow(SettingsKind.CONTROLLER_ART, "Background", s.consoleArt.label, category = c)
                     .takeIf { c == MenuCategory.CONSOLES && style != MenuStyle.GRID && style != MenuStyle.MINIMAL },
             )
         }
-        // The Grid has no shelves: Browse all games is one press away.
-        val shelves = if (c != MenuCategory.HOME || style == MenuStyle.GRID) emptyList() else group("Shelves", listOf(
+        val games = if (c != MenuCategory.HOME) emptyList() else group("Games", listOf(
+            SettingsRow(SettingsKind.SHELF_SHOWN, "Game suggestions", showHide(s.showGameSuggestions), shelf = HomeShelf.TRY),
             SettingsRow(SettingsKind.SHELF_SHOWN, "New", showHide(s.showNewShelf), shelf = HomeShelf.NEW),
-            SettingsRow(SettingsKind.SHELF_SHOWN, "Not started", showHide(s.showNotStartedShelf), shelf = HomeShelf.NOT_STARTED),
-            SettingsRow(SettingsKind.SHELF_SHOWN, "Most played", showHide(s.showMostPlayedShelf), shelf = HomeShelf.MOST_PLAYED),
-            SettingsRow(SettingsKind.SHELF_SHOWN, "Pick up again", showHide(s.showPickUpShelf), shelf = HomeShelf.PICK_UP),
         ))
-        // Home's This month and Most played cards (the tablet's dock chips).
+        // Home's This month card, and on a tablet its dock's chips.
         val stats = SettingsRow(SettingsKind.HOME_STATS, "Stats", showHide(s.menuHomeStats)).takeIf { c == MenuCategory.HOME }
         val info = if (c != MenuCategory.HOME) emptyList() else group("Info", infoRows(InfoPage.HOME) + listOfNotNull(stats))
         return listOf(visible, SettingsRow(SettingsKind.MENU_STYLE, "Layout", menuStyleLabel(style), category = c)) +
-            styleGroup(style, options) + shelves + titleRows(titlePageOf(c)) + info + listOfNotNull(appIcons)
+            styleGroup(style, options) + games + titleRows(titlePageOf(c)) + info + listOfNotNull(appIcons)
     }
 
     /**
-     * The game lists' layout: Layout, then under its name a Carousel's orientation (none on two screens, where they run
-     * across), Art type and Backdrop, the Grid's own Art type, or the List's art.
+     * The game lists' layout: Layout, then under its name a Carousel's orientation (none on two screens or a tablet, where
+     * they run across), Art type and Backdrop, the Grid's own Art type, or the List's art.
      */
     private fun gameListLayoutRows(): List<SettingsRow> {
         val s = deps.settings
@@ -762,7 +762,7 @@ internal class SettingsRows(
     fun tabShot(c: MenuCategory): LayoutShot.Tab {
         val s = deps.settings
         val style = MenuStyles.styleOf(s.menuStyles, c)
-        val vertical = style == MenuStyle.CAROUSEL && MenuStyles.orientationOf(s.menuOrientations, c) == MenuOrientation.VERTICAL
+        val vertical = style == MenuStyle.CAROUSEL && !host.carouselAcross() && MenuStyles.orientationOf(s.menuOrientations, c) == MenuOrientation.VERTICAL
         return LayoutShot.Tab(
             c, style, stats = c != MenuCategory.HOME || s.menuHomeStats, vertical = vertical, art = consoleShotArt(c),
             right = vertical && c == MenuCategory.HOME && s.homeCarouselAlignment == VerticalListAlignment.RIGHT,
@@ -783,9 +783,6 @@ internal class SettingsRows(
     /** Whether Layouts shows [shelf] on Home, by its setting. */
     fun shelfShown(shelf: HomeShelf): Boolean = when (shelf) {
         HomeShelf.NEW -> deps.settings.showNewShelf
-        HomeShelf.NOT_STARTED -> deps.settings.showNotStartedShelf
-        HomeShelf.MOST_PLAYED -> deps.settings.showMostPlayedShelf
-        HomeShelf.PICK_UP -> deps.settings.showPickUpShelf
         HomeShelf.TRY -> deps.settings.showGameSuggestions
         HomeShelf.RECENT -> true
     }

@@ -175,6 +175,8 @@ class SettingsSplitTest {
         assertTrue(settingsTablet(DpSize(771.dp, 844.dp), 44.dp, inSkin = false))
         assertFalse(settingsTablet(DpSize(933.dp, 640.dp), 44.dp, inSkin = false))
         assertTrue(settingsTablet(DpSize(933.dp, 640.dp), 35.dp, inSkin = false))
+        assertFalse(settingsTablet(DpSize(960.dp, 600.dp), 44.dp, inSkin = false))
+        assertTrue(settingsTablet(DpSize(960.dp, 600.dp), 0.dp, inSkin = false))   // Home has no top row
     }
 
     /** A tablet's menu skin leaves a glass of tablet size, where Home keeps the handheld layout. */
