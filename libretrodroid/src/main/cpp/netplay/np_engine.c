@@ -50,7 +50,9 @@
  * and switches to RUNNING. The client's thread receives STATE_HDR; a size that differs from the client's own
  * size() fails with STATE_MISMATCH (DISCONNECT sent). Once the raw bytes are in, the client's np_pre_frame
  * unserialises them (GL thread), the thread sends STATE_ACK and waits for READY (10 s). Both sides then prefill
- * frames 0 and 1 with neutral input: run_frame 0, our input goes out for frame 2.
+ * frames 0 and 1 with neutral input: run_frame 0, our input goes out for frame 2. The peer's menu packets (KEEPALIVE,
+ * PAUSE, RESUME) may arrive anywhere in the sync and are skipped. While the sync waits for our own GL thread (the app is in
+ * the background: it stands still) KEEPALIVE goes out every 500 ms: a handheld gives up after 10 s of silence.
  *
  * Where it differs from the handheld's engine:
  * - the host loads back each state it sends (serialize_unlocked), so both sides rebuild what a core's state leaves out;
@@ -64,7 +66,8 @@
  *   sending input, so old and new handhelds stay in step, and a paused peer waits without the
  *   handheld's stall timeout. RESUME goes out before our next INPUT;
  * - countdown: stall, peer pause and local pause run a 30 s wall-clock countdown on the injected clock; input for
- *   the run frame or a RESUME clears it, KEEPALIVE does not; KEEPALIVE goes out every 500 ms while stalled;
+ *   the run frame or a RESUME clears it; KEEPALIVE starts it again only while the peer is paused (its menu may stay open);
+ *   KEEPALIVE goes out every 500 ms while stalled;
  * - np_input(port >= 2) is 0 (the handheld mirrored P2 on every port > 0);
  * - every send writes all bytes with MSG_NOSIGNAL.
  * Dropped: hotspot, Wi-Fi, NXDR re-broadcast, discovery, checkCoreSupport (Kotlin decides). The phone ends the
@@ -160,7 +163,7 @@ enum { PAIR_END_DRIFT = 1, PAIR_END_TOO_SLOW = 2 };
 
 // Timers (milliseconds)
 #define NP_COUNTDOWN_MS 30000	  // stall / pause countdown
-#define NP_KEEPALIVE_MS 500		  // KEEPALIVE while stalled
+#define NP_KEEPALIVE_MS 500		  // KEEPALIVE while stalled, or while the sync waits for our GL thread
 #define NP_SYNC_TIMEOUT_MS 10000  // each network wait during the state sync
 // The client's wait for STATE_HDR: a phone host listens early in its game start and serialises only once its core
 // runs (after its save import / disc copy), so the joiner's first wait is longer. Local timer only, wire unchanged.
@@ -424,6 +427,12 @@ static uint64_t elapsed(uint64_t now, uint64_t since) {
 	return now > since ? now - since : 0;
 }
 
+// The sync's next step is our GL thread's.
+static bool sync_waits_for_core(void) {
+	return np.sync == SYNC_HOST_SERIALIZE || np.sync == SYNC_HOST_SERIALIZING || np.sync == SYNC_CLIENT_UNSERIALIZE ||
+		   np.sync == SYNC_CLIENT_UNSERIALIZING;
+}
+
 static void check_timers(uint64_t now) {
 	if (np.phase == NP_RUNNING) {
 		if (np.cd_active && elapsed(now, np.cd_t0) >= NP_COUNTDOWN_MS) {
@@ -441,8 +450,14 @@ static void check_timers(uint64_t now) {
 		}
 	} else if (np.phase == NP_SYNCING) {
 		uint64_t limit = np.sync == SYNC_CLIENT_WAIT_HDR ? NP_SYNC_HDR_TIMEOUT_MS : NP_SYNC_TIMEOUT_MS;
-		if (np.sync_timer && elapsed(now, np.sync_t0) >= limit)
+		if (np.sync_timer && elapsed(now, np.sync_t0) >= limit) {
 			end_session(NP_FAILED, NP_REASON_TIMEOUT, true);
+			return;
+		}
+		if (sync_waits_for_core() && elapsed(now, np.last_keepalive) >= NP_KEEPALIVE_MS) {
+			send_packet(CMD_KEEPALIVE, 0, NULL, 0);
+			np.last_keepalive = now;
+		}
 	}
 }
 
@@ -454,6 +469,7 @@ static void sync_wait(SyncPhase phase, uint64_t now) {
 
 static void enter_sync(uint64_t now) {
 	np.phase = NP_SYNCING;
+	np.last_keepalive = now;
 	np.run_frame = 0;
 	init_frame_buffer();
 	np_reader_reset(&np.rd);
@@ -731,7 +747,9 @@ static void handle_packet(const np_packet* p, uint64_t now) {
 		}
 		return;
 	case CMD_KEEPALIVE:
-		// The peer is alive, but the countdown runs on: only input for the run frame or a RESUME clears it.
+		// Its menu is open but it is still there. In play the countdown runs on: a peer that sends no input is no use.
+		if (np.phase == NP_RUNNING && np.remote_paused && np.cd_active)
+			np.cd_t0 = now;
 		return;
 	case CMD_HASH:
 		if (!np.pair || np.phase != NP_RUNNING || p->size != 8 || (int64_t)p->frame <= np.hash_floor)
@@ -902,7 +920,8 @@ static bool flush_pending(int fd) {
 
 // Send what is still queued (DISCONNECT), half-close, give the peer a moment to close too, then close.
 static void close_session(int fd) {
-	np_tcp_final_flush(fd, flush_pending, NP_FINAL_FLUSH_MS, NP_POLL_MS, NP_LINGER_MS, rx_scratch, sizeof(rx_scratch));
+	np_tcp_final_flush(fd, flush_pending, NP_FINAL_FLUSH_MS, NP_POLL_MS, 0, NP_LINGER_MS, rx_scratch,
+					   sizeof(rx_scratch));
 	pthread_mutex_lock(&np_mutex);
 	np.sock = -1;
 	np_outq_clear(&np.out);

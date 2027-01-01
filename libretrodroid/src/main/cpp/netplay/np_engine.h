@@ -42,7 +42,7 @@ typedef enum {
 	NP_SYNCING,		/* host -> client state transfer */
 	NP_RUNNING,		/* lockstep (also while only the local player is paused; see np_pause) */
 	NP_STALLED,		/* the run frame lacks the peer's input; seconds_left counts down */
-	NP_PEER_PAUSED, /* the peer sent PAUSE; seconds_left counts down */
+	NP_PEER_PAUSED, /* the peer sent PAUSE; seconds_left counts down, from 30 again at each of its KEEPALIVEs */
 	NP_ENDED,		/* session over: see the reason */
 	NP_FAILED,		/* never got going: connect failed, state mismatch, sync timeout */
 	NP_RESYNCING	/* pair mode: the hashes differed; the host's state is replacing the client's */

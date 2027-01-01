@@ -5,6 +5,7 @@ import com.nxredux.mobile.library.SystemFolder
 import com.nxredux.mobile.netplay.FakeLan
 import com.nxredux.mobile.netplay.FakeNetplayPlatform
 import com.nxredux.mobile.netplay.FoundHost
+import com.nxredux.mobile.netplay.GameCheck
 import com.nxredux.mobile.netplay.NetplayIoException
 import com.nxredux.mobile.netplay.NetplayRole
 import com.nxredux.mobile.netplay.NetplaySession
@@ -125,7 +126,7 @@ class NetplayControllerTest {
         runCurrent()
         val (h, cEnd) = PipeChannel.pair()
         p.lan.pending.send(h)
-        cEnd.writeLine("HELLO 2 Pokemon${esc}Ruby${esc}(USA) client caps=core=gpsp,tag=GBA,wl=rfu"); runCurrent()
+        cEnd.writeLine("HELLO 3 Pokemon${esc}Ruby${esc}(USA) client caps=core=gpsp,tag=GBA,wl=rfu"); cEnd.writeLine("JOIN"); runCurrent()
         assertEquals("REJECT link-mgba.poke.rfu", cEnd.readLine(1000)); runCurrent()
         assertEquals(NetplayText.LINK_TURNED_AWAY, assertIs<NetplayPage.Hosting>(c.page.value).status)
         advanceTimeBy(NetplayController.NOTICE_MS + 1)
@@ -287,6 +288,44 @@ class NetplayControllerTest {
         assertEquals(false, hello.any)
     }
 
+    /** Each side waits only 5 s for the other's HELLO, and a big game on a slow card takes longer to read. */
+    @Test fun the_check_values_are_read_before_the_two_sides_meet() = runTest {
+        val lan = FakeLan()
+        val log = mutableListOf<String>()
+        val hostP = FakeNetplayPlatform(lan).apply { check = { log += "host $it, listening: ${acceptsStarted > 0}"; GameCheck.NONE } }
+        val clientP = FakeNetplayPlatform(lan, WifiInfo("10.0.0.2", "Client Phone")).apply { check = { log += "joiner $it, connected: ${connected.isNotEmpty()}"; GameCheck.NONE } }
+        val launches = NetplayLaunches()
+        val host = netplayController(hostP, launches); val client = netplayController(clientP, launches)
+        host.open(kart); host.press(NxButton.A); runCurrent()
+        client.open(kart); client.press(NxButton.RIGHT, NxButton.A)
+        clientP.found.emit(FoundHost("10.0.0.1", "Super Mario Kart (USA)")); runCurrent()
+        client.press(NxButton.A); runCurrent()
+        // The host may run either core a joiner on Auto can bring.
+        assertEquals(listOf("host snes9x, listening: false", "host mednafen_supafaust, listening: false", "joiner snes9x, connected: false"), log)
+    }
+
+    @Test fun different_game_files_ask_the_joiner_and_tell_the_host() = runTest {
+        val lan = FakeLan()
+        val hostP = FakeNetplayPlatform(lan).apply { check = { GameCheck("aaaa") } }
+        val clientP = FakeNetplayPlatform(lan, WifiInfo("10.0.0.2", "Client Phone")).apply { check = { GameCheck("bbbb") } }
+        val launches = NetplayLaunches()
+        val host = netplayController(hostP, launches); val client = netplayController(clientP, launches)
+        host.open(kart); host.press(NxButton.A); runCurrent()
+        client.open(kart); client.press(NxButton.RIGHT, NxButton.A)
+        clientP.found.emit(FoundHost("10.0.0.1", "Super Mario Kart (USA)")); runCurrent()
+
+        client.press(NxButton.A); runCurrent()
+        assertEquals("Your game versions are different, the match may not stay in sync", assertIs<NetplayPage.FilesDiffer>(client.page.value).text)
+        assertEquals("The game versions are different.\nWaiting for the other player…", assertIs<NetplayPage.Hosting>(host.page.value).status)
+        client.press(NxButton.B); runCurrent()
+        assertIs<NetplayPage.Hosts>(client.page.value)
+        assertEquals(NetplayText.WAITING_PLAYER, assertIs<NetplayPage.Hosting>(host.page.value).status)
+
+        client.press(NxButton.A); runCurrent()
+        client.press(NxButton.A); runCurrent()
+        assertEquals(2, launches.all.size)
+    }
+
     @Test fun refusal_returns_to_host_list_with_message() = runTest {
         val (h, cEnd) = PipeChannel.pair()
         val p = FakeNetplayPlatform().apply { connectTo = { cEnd } }
@@ -370,6 +409,8 @@ class NetplayControllerTest {
         assertEquals("REJECT version", cEnd.readLine(1000))
         runCurrent()
         assertTrue(h.closed)
+        assertEquals(NetplayText.VERSION, assertIs<NetplayPage.Hosting>(c.page.value).status)
+        advanceTimeBy(3_001)
         assertEquals(NetplayText.WAITING_PLAYER, assertIs<NetplayPage.Hosting>(c.page.value).status)
         assertEquals(2, p.acceptsStarted)
         assertTrue(!p.adverts.single().stopped)
@@ -381,7 +422,7 @@ class NetplayControllerTest {
         c.open(kart); c.press(NxButton.A); runCurrent()
         val (h, cEnd) = PipeChannel.pair()
         p.lan.pending.send(h)
-        cEnd.writeLine(HelloCodec.format(Hello.client("Super Mario Kart (USA)", false, "core=snes9x,tag=SFC"))); runCurrent()
+        cEnd.writeLine(HelloCodec.format(Hello.client("Super Mario Kart (USA)", false, "core=snes9x,tag=SFC"))); cEnd.writeLine("JOIN"); runCurrent()
         assertEquals("snes9x", HelloCodec.parse(cEnd.readLine(1000))!!.core)
         assertEquals("SYNC-READY 1", cEnd.readLine(1000))
         assertEquals("FILE nxsave.srm", cEnd.readLine(1000))
@@ -405,13 +446,13 @@ class NetplayControllerTest {
     @Test fun a_save_read_failure_also_shows_save_transfer_failed() = runTest {
         val fake = FakeNetplayPlatform()
         val failing = object : com.nxredux.mobile.netplay.NetplayPlatform by fake {
-            override suspend fun hostSaves(tag: String, romFileName: String, content: ContentRef): HostSaves = throw IllegalStateException("disk")
+            override suspend fun hostSaves(tag: String, romFileName: String, content: ContentRef, core: String): HostSaves = throw IllegalStateException("disk")
         }
         val c = NetplayController(backgroundScope, failing, { _, _ -> true }, work = StandardTestDispatcher(testScheduler))
         c.open(kart); c.press(NxButton.A); runCurrent()
         val (h, cEnd) = PipeChannel.pair()
         fake.lan.pending.send(h)
-        cEnd.writeLine(HelloCodec.format(Hello.client("Super Mario Kart (USA)", false, "core=snes9x,tag=SFC"))); runCurrent()
+        cEnd.writeLine(HelloCodec.format(Hello.client("Super Mario Kart (USA)", false, "core=snes9x,tag=SFC"))); cEnd.writeLine("JOIN"); runCurrent()
         assertEquals(NetplayText.SAVE_TRANSFER_FAILED, assertIs<NetplayPage.Hosting>(c.page.value).status)
         assertEquals(Hello.HOST, HelloCodec.parse(cEnd.readLine(1000))!!.role)
         assertEquals("REJECT sync", cEnd.readLine(1000))   // the joiner is told the host could not share its saves
@@ -424,14 +465,14 @@ class NetplayControllerTest {
     @Test fun a_wizard_that_ends_by_cancellation_still_closes_the_players_channel() = runTest {
         val fake = FakeNetplayPlatform()
         val timingOut = object : com.nxredux.mobile.netplay.NetplayPlatform by fake {
-            override suspend fun hostSaves(tag: String, romFileName: String, content: ContentRef): HostSaves =
+            override suspend fun hostSaves(tag: String, romFileName: String, content: ContentRef, core: String): HostSaves =
                 throw kotlinx.coroutines.CancellationException("a timeout leaking out of the save staging")
         }
         val c = NetplayController(backgroundScope, timingOut, { _, _ -> true }, work = StandardTestDispatcher(testScheduler))
         c.open(kart); c.press(NxButton.A); runCurrent()
         val (h, cEnd) = PipeChannel.pair()
         fake.lan.pending.send(h)
-        cEnd.writeLine(HelloCodec.format(Hello.client("Super Mario Kart (USA)", false, "core=snes9x,tag=SFC"))); runCurrent()
+        cEnd.writeLine(HelloCodec.format(Hello.client("Super Mario Kart (USA)", false, "core=snes9x,tag=SFC"))); cEnd.writeLine("JOIN"); runCurrent()
         assertTrue(h.closed)
     }
 
@@ -557,7 +598,7 @@ class NetplayControllerTest {
         assertEquals("picodrive", HelloCodec.parse(h1.readLine(1000))!!.core)
         h1.writeLine("REJECT core-genesis_plus_gx.GPGX"); runCurrent()
         assertEquals("core=genesis_plus_gx,tag=MD,auto=1,pad=auto", HelloCodec.parse(h2.readLine(1000))!!.caps)
-        h2.writeLine("HELLO 2 Sonic${esc}The${esc}Hedgehog${esc}(USA) host 2 caps=core=genesis_plus_gx,tag=GPGX")
+        h2.writeLine("HELLO 3 Sonic${esc}The${esc}Hedgehog${esc}(USA) host 2 caps=core=genesis_plus_gx,tag=GPGX"); assertEquals("JOIN", h2.readLine(1000))
         h2.writeLine("START 2"); runCurrent()
         assertEquals("START", h2.readLine(1000)); runCurrent()
         assertEquals(listOf(NetplaySession(NetplayRole.CLIENT, "10.0.0.1", "genesis_plus_gx", "picodrive")), launches.all.map { it.second })
@@ -570,7 +611,7 @@ class NetplayControllerTest {
         c.open(kart); c.press(NxButton.A); runCurrent()
         val (h, cEnd) = PipeChannel.pair()
         p.lan.pending.send(h)
-        cEnd.writeLine("HELLO 2 Super${esc}Mario${esc}Kart${esc}(USA) client caps=core=fbneo,tag=FBN"); runCurrent()
+        cEnd.writeLine("HELLO 3 Super${esc}Mario${esc}Kart${esc}(USA) client caps=core=fbneo,tag=FBN"); cEnd.writeLine("JOIN"); runCurrent()
         assertEquals("REJECT core-snes9x.SFC", cEnd.readLine(1000)); runCurrent()
         assertEquals("A player using FinalBurn Neo was turned away.", assertIs<NetplayPage.Hosting>(c.page.value).status)
         assertTrue(h.closed)

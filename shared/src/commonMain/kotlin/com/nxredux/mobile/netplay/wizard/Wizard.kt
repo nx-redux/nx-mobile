@@ -1,5 +1,7 @@
 package com.nxredux.mobile.netplay.wizard
 
+import com.nxredux.mobile.netplay.FilesDiffer
+import com.nxredux.mobile.netplay.GameCheck
 import com.nxredux.mobile.netplay.GbaWifiLink
 import com.nxredux.mobile.netplay.NetplayChannel
 import com.nxredux.mobile.netplay.NetplayCores
@@ -13,11 +15,12 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.withTimeoutOrNull
 
 /**
- * The handheld's control-channel exchange (nx-redux wizard_net.c), both roles: HELLO 2 with caps,
+ * The handheld's control-channel exchange (nx-redux wizard_net_host.c, wizard_net_client.c), both roles: HELLO 3 with caps,
  * the gates (version, game, role, core; gpSP with mGBA passes only for the same Wi-Fi mode, and mGBA off the cable only
  * with a peer that sent `wl=`, WizCaps_linkMismatch),
  * `REJECT core-<core>.<tag>` (`link-<core>.<wl>.<wl>` when both games are in Wi-Fi modes that can't link), SYNC-READY + `FILE <name>` with an rsync pull,
- * `START 2` / `START`. Neither driver throws [NetplayIoException]; neither closes the channel (the caller does).
+ * `START 2` / `START`. JOIN follows the joiner's own checks and, when the two sides' files differ, its player's answer.
+ * Neither driver throws [NetplayIoException]; neither closes the channel (the caller does).
  * Cable Link over Wi-Fi runs only when this side offers it and the other sends `cl=1`; then [CableLinkExchange] takes
  * the place of the core gates and the save copy, and a side that offers it to one that does not gets
  * `REJECT cablelink`.
@@ -25,6 +28,9 @@ import kotlinx.coroutines.withTimeoutOrNull
 object Wizard {
     const val RECV_MS = 5_000L
     const val START_WAIT_TRIES = 12
+    /** The host's wait for JOIN, and so the time the joiner's player has to answer. */
+    const val JOIN_MS = 60_000L
+    const val JOIN = "JOIN"
     const val PULL_MS = 30_000L
     const val FILE_PULL_MS = 15_000L
     const val TOTAL_PULL_MS = 23_000L
@@ -42,12 +48,16 @@ object Wizard {
      * Answers one joiner. [saves] is asked once the HELLO is answered, never for a link session (when it throws, the
      * joiner gets `REJECT sync`). [onTransfer] follows a Cable Link ROM transfer. [padFor]: the Controller Type to offer
      * for the core the session runs (settings are per core), asked once it is picked; null offers [HostOffer.pad].
+     * [checkFor]: the game's check values on the core the session runs; the joiner waits [RECV_MS] meanwhile. [onDiffer]: the joiner's files are others, and its
+     * player may be reading the question.
      */
     suspend fun host(
         ch: NetplayChannel,
         offer: HostOffer,
-        saves: suspend () -> HostSaves,
+        saves: suspend (core: String) -> HostSaves,
         padFor: (suspend (String) -> String?)? = null,
+        checkFor: suspend (core: String) -> GameCheck = { GameCheck.NONE },
+        onDiffer: (FilesDiffer) -> Unit = {},
         onSync: () -> Unit = {},
         onTransfer: (CableLinkProgress) -> Unit = {},
     ): HostOutcome {
@@ -76,16 +86,22 @@ object Wizard {
             val mixed = mixedCaps(run, hello.core, offer.wl, hello.wl, offer.usb)
             // The joiner follows the host's Controller Type only when it said it would (`pad=`); else neither side sends one.
             // What went out counts: an element that did not fit is not sent.
-            val caps = Caps.of(run, offer.tag, wl = offer.wl, names = offer.name != null, dcBios = offer.dcBios, pad = (if (padFor != null) padFor(run) else offer.pad)?.takeIf { hello.pad != null })
+            val check = if (NetplayCores.isLink(run)) GameCheck.NONE else checkFor(run)
+            val caps = Caps.of(
+                run, offer.tag, wl = offer.wl, names = offer.name != null, dcBios = offer.dcBios,
+                pad = (if (padFor != null) padFor(run) else offer.pad)?.takeIf { hello.pad != null }, check = check,
+            )
             val pad = Caps.value(caps, "pad")
             ch.writeLine(HelloCodec.format(Hello.host(wireGame(offer.game), 2, caps)))
+            check.differs(hello.check).let { if (it.any) onDiffer(it) }
+            if (ch.readLine(JOIN_MS) != JOIN) return HostOutcome.Turned(null)   // its player went back
             // A link session (GB/GBC/GBA) copies no saves: each player keeps their own, which a trade needs (the
-            // handheld's NETPLAY_SYNC_SAVES=0). START follows the HELLO at once.
+            // handheld's NETPLAY_SYNC_SAVES=0). START follows the JOIN at once.
             val emptySaves = if (NetplayCores.isLink(run)) false else {
                 val served = tryOr({
                     sendQuietly(ch, Reject(RejectReason.SYNC).format())
                     return HostOutcome.Turned(RejectReason.SYNC.wire)
-                }) { saves() }
+                }) { saves(run) }
                 try {
                     if (served.files.isNotEmpty() && served.canServe) {
                         val up = tryOr({ false }) { served.start(ch.remoteAddress) }
@@ -129,7 +145,9 @@ object Wizard {
     /**
      * Joins a host. Once [SaveSink.begin] has run the sink is always finished with [SaveSink.commit] or [SaveSink.abort],
      * also on cancellation. [onWaiting] gets this device's player number before each 5 s wait for the host to start.
-     * [onTransfer] follows a Cable Link ROM transfer.
+     * [onTransfer] follows a Cable Link ROM transfer. [checkFor]: the game's check values on a core; for
+     * [ClientOffer.core] they are asked with the host already waiting [RECV_MS] for the HELLO, so have them ready. [ask]: the player's
+     * answer when they are not the host's, true to join anyway; it has [JOIN_MS], then the host has moved on.
      */
     suspend fun client(
         ch: NetplayChannel,
@@ -138,13 +156,16 @@ object Wizard {
         onSync: () -> Unit = {},
         onWaiting: (Int) -> Unit = {},
         onTransfer: (CableLinkProgress) -> Unit = {},
+        checkFor: suspend (core: String) -> GameCheck = { GameCheck.NONE },
+        ask: suspend (FilesDiffer) -> Boolean = { true },
     ): ClientOutcome {
         offer.cableLink?.let { return clientCableLink(ch, offer, it, onWaiting, onTransfer) }
+        val ownCheck = if (NetplayCores.isLink(offer.core)) GameCheck.NONE else checkFor(offer.core)
         var padSent = false
         val reply = try {
             // Auto with a choice: the joiner switches to the host's core, so a phone host on Auto keeps its own (never a host's caps).
             val auto = offer.pick == null && NetplayCores.offered(offer.tag, offer.usb, offer.wl).size > 1
-            val caps = Caps.of(offer.core, offer.tag, auto, offer.wl, names = offer.name != null, dcBios = offer.dcBios, pad = offer.pad)
+            val caps = Caps.of(offer.core, offer.tag, auto, offer.wl, names = offer.name != null, dcBios = offer.dcBios, pad = offer.pad, check = ownCheck)
             padSent = Caps.value(caps, "pad") != null
             ch.writeLine(HelloCodec.format(Hello.client(wireGame(offer.game), offer.any, caps)))
             ch.readLine(RECV_MS)
@@ -159,7 +180,7 @@ object Wizard {
         }
         val h = HelloCodec.parse(reply) ?: return ClientOutcome.Refused(NetplayText.NOT_WAITING)
         HelloCodec.mismatch(h, offer.game, Hello.HOST, offer.any)?.let { return ClientOutcome.Refused(NetplayText.reject(it)) }
-        // A host that names another core (one that predates the check, or a phone): switch on Auto, else stop, sending nothing.
+        // A host that names another core (a phone on Auto): switch on Auto, else stop, sending nothing.
         val picked = NetplayCores.joinerRun(offer.tag, offer.core, offer.pick, h.core, offer.usb, offer.wl, h.wl)
         if (NetplayCores.needsPeerWl(picked ?: offer.core, h.core, offer.wl, h.wl, offer.usb)) return ClientOutcome.Refused(NetplayText.NO_WIFI_MODES)
         val core = picked ?: return ClientOutcome.Refused(
@@ -167,7 +188,22 @@ object Wizard {
                 ?: NetplayCores.refusal(offer.tag, offer.pick, h.core.orEmpty(), h.tag, offer.usb, offer.wl),
         )
         val mixed = mixedCaps(offer.core, h.core, offer.wl, h.wl, offer.usb)
+        if (!NetplayCores.isLink(core)) {
+            // The BIOS of the core that will run here, which on Auto may be the host's.
+            val differs = (if (core == offer.core) ownCheck else checkFor(core)).differs(h.check)
+            // Another game than the host's was the player's own choice: its file is another one, of course.
+            val asked = if (offer.any && !NetplayWire.equivalent(h.game, offer.game)) differs.copy(game = false) else differs
+            if (asked.any) {
+                val goOn = withTimeoutOrNull(JOIN_MS) { ask(asked) } ?: return ClientOutcome.Refused(NetplayText.STOPPED_WAITING)
+                if (!goOn) return ClientOutcome.Declined
+            }
+        }
         var syncing = false
+        try {
+            ch.writeLine(JOIN)
+        } catch (e: NetplayIoException) {
+            return ClientOutcome.Refused(NetplayText.STOPPED_WAITING)
+        }
         try {
             var line: String? = null
             for (i in 0 until START_WAIT_TRIES) {

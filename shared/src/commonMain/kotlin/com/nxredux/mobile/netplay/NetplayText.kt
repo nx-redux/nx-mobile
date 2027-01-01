@@ -3,7 +3,7 @@ package com.nxredux.mobile.netplay
 import com.nxredux.mobile.netplay.usb.UsbFail
 import com.nxredux.mobile.netplay.usb.UsbLinkState
 
-/** Netplay copy, worded as the NX Redux handheld wizard (nx-redux wizard_net.c / wizard.c). */
+/** Netplay copy, worded as the NX Redux handheld wizard (nx-redux wizard_net_client.c / wizard.c). */
 object NetplayText {
     const val TITLE = "Netplay"
     const val HOST = "Host Game"
@@ -28,6 +28,21 @@ object NetplayText {
     const val HOST_FAILED = "Could not start hosting.\n\nPlease try again."
     const val NO_ANSWER = "The host did not answer.\n\nPlease try again."
     const val NOT_WAITING = "That device is not waiting\nfor a netplay player."
+    /** The two sides speak another exchange version (the handheld's text); the host shows it for a moment too. */
+    const val VERSION = "The two devices have different\nnetplay versions.\n\nUpdate NX Redux on both devices."
+    const val STOPPED_WAITING = "The host stopped waiting.\n\nPlease try again."
+    /** The joiner's question when its game or BIOS file is not the host's ([GameCheck]). */
+    fun filesDiffer(d: FilesDiffer): String {
+        val what = when {
+            d.game && d.bios -> "game versions and BIOS files"
+            d.game -> "game versions"
+            else -> "BIOS files"
+        }
+        return "Your $what are different, the match may not stay in sync"
+    }
+    /** The same on the host's waiting page, while the other player answers. */
+    fun filesDifferHosting(d: FilesDiffer): String =
+        "The ${if (d.game) "game versions" else "BIOS files"} are different.\nWaiting for the other player…"
     const val CONNECT_FAILED = "Connection failed.\n\nThe host may have stopped\nwaiting."
     const val UNEXPECTED = "Unexpected reply from the host."
     const val TOO_MANY_SAVES = "The host offered more saves\nthan expected."
@@ -174,7 +189,7 @@ object NetplayText {
         "The host is running\n${elide(host)}\n\nYou are running\n${elide(own)}\n\nJoin anyway?"
     fun youArePlayer(n: Int) = "You are Player $n\nWaiting for host to start…"
     fun reject(reason: RejectReason): String = when (reason) {
-        RejectReason.VERSION -> "The host is running a\ndifferent netplay version."
+        RejectReason.VERSION -> VERSION
         RejectReason.GAME -> "The host is running a\ndifferent game."
         RejectReason.ROLE -> "Both devices are hosting.\n\nOne of them must join instead."
         RejectReason.SYNC -> "The host could not share\nits saves."

@@ -1,5 +1,6 @@
 package com.nxredux.mobile.netplay.wizard
 
+import com.nxredux.mobile.netplay.GameCheck
 import com.nxredux.mobile.netplay.GbaWifiLink
 import com.nxredux.mobile.netplay.NetplayCores
 import com.nxredux.mobile.netplay.NetplayLinkKind
@@ -18,6 +19,7 @@ import com.nxredux.mobile.runner.SegaPadType
  * cable inside each phone). Its ROM and BIOS hashes would not fit in [MAX] chars, so
  * they follow the HELLO in a `CABLE` line ([CableLinkExchange]). A Mega Drive / Sega CD / 32X game adds `,pad=<auto|3|6>`,
  * the side's Controller Type: a joiner's says it follows the host's, the host's (sent only to such a joiner) is the session's.
+ * A same-screen game adds `,rc=<4 hex>` and `,bc=<6 characters>`, the check values of its game and BIOS files ([GameCheck]).
  */
 object Caps {
     const val MAX = 63
@@ -56,39 +58,43 @@ object Caps {
      * What this device sends: `core=<core>,tag=<TAG>` (the handheld's tag, [CoreRegistry.handheldTag]: GPGX_SMS goes as
      * GPGX, which the handheld knows), then for gpSP and mGBA `,wl=<wl>` (the game's link mode, when known), then
      * `,auto=1` when [auto] (a joiner whose Emulator row is Auto and could switch), then `,pad=<pad>` when [pad] (the
-     * Sega Controller Type), then `,nm=1` when [names]; "" when that would break the grammar. A Dreamcast game adds
-     * `,dcbios=<fingerprint>` ([dcBios]) after the tag. The `nm` element, then `pad`, then `auto`, then `wl`, is dropped
-     * when it would not fit (a side that sent no `pad` plays [com.nxredux.mobile.netplay.NetplayPads]' fixed pad, as
-     * its peer then does). The handheld reads caps by key (wiz_caps.c WizCaps_value), so elements it does not know are
-     * safe there.
+     * Sega Controller Type), then [check]'s `,rc=` and `,bc=` (never for a link core, whose two games may differ), then
+     * `,nm=1` when [names]; "" when that would break the grammar. A Dreamcast game adds `,dcbios=<fingerprint>` ([dcBios])
+     * after the tag. What does not fit is left out, the least needed first: `nm`, `rc`, `bc`, `pad`, `auto`, `wl` (a side
+     * that sent no `pad` plays [com.nxredux.mobile.netplay.NetplayPads]' fixed pad, as its peer then does). The handheld
+     * reads caps by key (wiz_caps.c WizCaps_value), so elements it does not know are safe there.
      */
     fun of(
         core: String, tag: String, auto: Boolean = false, wl: String? = null, cableLink: Boolean = false,
-        names: Boolean = false, dcBios: String? = null, pad: String? = null,
+        names: Boolean = false, dcBios: String? = null, pad: String? = null, check: GameCheck = GameCheck.NONE,
     ): String {
-        val token = gates(core, tag, auto, wl, cableLink, dcBios, pad)
-        // Names are a nicety: the first thing left out when the token would not fit.
-        if (names && token.isNotEmpty()) "$token,nm=1".takeIf { isValid(it) }?.let { return it }
-        return token
+        val named = "core=$core,tag=${CoreRegistry.handheldTag(tag)}"
+        val checked = check.takeIf { NetplayCores.link(core) == null && !cableLink } ?: GameCheck.NONE
+        // In the order they are sent, each with the turn it is left out in.
+        val elements = mutableListOf<Pair<Int, String>>()
+        if (cableLink) elements += KEPT to "cl=1" else {
+            dcBios?.let { elements += 7 to "dcbios=$it" }
+            wl?.takeIf { NetplayCores.link(core) == NetplayLinkKind.NETPACKET }?.let { elements += 6 to "wl=$it" }
+            if (auto) elements += 5 to "auto=1"
+            pad?.let { elements += 4 to "pad=$it" }
+            checked.rom?.let { elements += 2 to "rc=$it" }
+            checked.bios?.let { elements += 3 to "bc=$it" }
+        }
+        if (names) elements += 1 to "nm=1"
+        while (true) {
+            val token = (listOf(named) + elements.map { it.second }).joinToString(",")
+            if (isValid(token)) return token
+            val next = elements.filter { it.first != KEPT }.minByOrNull { it.first } ?: return ""
+            elements -= next
+        }
     }
 
-    private fun gates(core: String, tag: String, auto: Boolean, wl: String?, cableLink: Boolean, dcBios: String?, pad: String?): String {
-        val named = "core=$core,tag=${CoreRegistry.handheldTag(tag)}"
-        if (cableLink) return "$named,cl=1".takeIf { isValid(it) } ?: ""
-        // A Dreamcast game's BIOS fingerprint (the handheld's `--caps dcbios=`): both sides boot the real BIOS only when theirs match.
-        val base = dcBios?.let { "$named,dcbios=$it" }?.takeIf { isValid(it) } ?: named
-        val withWl = if (wl != null && NetplayCores.link(core) == NetplayLinkKind.NETPACKET) "$base,wl=$wl" else base
-        val withAuto = if (auto) "$withWl,auto=1" else withWl
-        if (pad != null) "$withAuto,pad=$pad".takeIf { isValid(it) }?.let { return it }
-        if (auto) withAuto.takeIf { isValid(it) }?.let { return it }
-        withWl.takeIf { isValid(it) }?.let { return it }
-        // Only a core or tag with characters outside the grammar gets here; gpSP and mGBA with a GBA tag always fit.
-        return base.takeIf { isValid(it) } ?: named.takeIf { isValid(it) } ?: ""
-    }
+    /** An element that is never left out: without it the session would be another one. */
+    private const val KEPT = 0
 }
 
 /**
- * One HELLO line (wizard_net.c wiz_parse_hello): `HELLO <version> <game> <role>[ <fifth>][ caps=<token>]`. [game] is
+ * One HELLO line (wiz_parse_hello): `HELLO <version> <game> <role>[ <fifth>][ caps=<token>]`. [game] is
  * unescaped. The fifth field is `any` on a client and the player number on a host (missing or 0 means 2). [caps] is the
  * validated token, "" when absent.
  */
@@ -116,6 +122,8 @@ data class Hello(
     val names: Boolean get() = Caps.value(caps, "nm") == "1"
     /** The side's Sega Controller Type (`pad=`, [SegaPadType]); null when it sent none or an unknown value. */
     val pad: String? get() = Caps.value(caps, "pad")?.takeIf { it in SegaPadType.SETTINGS }
+    /** The check values of the side's game and BIOS files (`rc=`, `bc=`). */
+    val check: GameCheck get() = GameCheck(Caps.value(caps, "rc"), Caps.value(caps, "bc"))
     /** A Dreamcast game's BIOS fingerprint (`dcbios=`): 12 hex digits of its dc_boot.bin's MD5, or `none`; null when not sent. */
     val dcBios: String? get() = Caps.value(caps, "dcbios")
 
@@ -131,7 +139,7 @@ data class Hello(
 object HelloCodec {
     private val LEADING_INT = Regex("^[+-]?[0-9]+")
 
-    /** `HELLO 2 <esc game> client[ any][ caps=..]` or `HELLO 2 <esc game> host <n>[ caps=..]`; an invalid caps is left out. */
+    /** `HELLO 3 <esc game> client[ any][ caps=..]` or `HELLO 3 <esc game> host <n>[ caps=..]`; an invalid caps is left out. */
     fun format(h: Hello): String {
         val caps = if (Caps.isValid(h.caps)) " caps=${h.caps}" else ""
         val game = NetplayWire.escape(h.game)

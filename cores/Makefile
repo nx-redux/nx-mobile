@@ -91,9 +91,9 @@ gambatte_HASH = 77f2567d718b8973d02caa2daa8dce4953faf811
 gambatte_LICENSE = COPYING
 gambatte_BUILD_PATH = libgambatte/libretro
 # patches/gambatte/002: nx-redux's async slave reply for the network link cable (a service thread answers a master's
-# transfer at once from the cached SB byte; without it link-heavy games stutter on both sides). The wire is unchanged.
-# patches/gambatte/003: the link comes up whichever side starts first, and comes back after a drop.
-# patches/gambatte/004: a transfer waits until the game listens again (002 alone answers early, and Tetris VS never starts).
+# transfer at once from the cached SB byte; without it link-heavy games stutter on both sides).
+# patches/gambatte/003: the link comes back after a drop, takes a byte only when the game listens, and lets the host lead
+# when both games send at once. A message's second byte carries the time since the last transfer: both devices need it.
 
 fceumm_REPO = https://github.com/libretro/libretro-fceumm
 fceumm_HASH = fb919fb6fa881aaa6279b765d480220579e5c606
@@ -111,7 +111,7 @@ snes9x_LICENSE = LICENSE
 snes9x_BUILD_PATH = libretro
 
 # patches/genesis_plus_gx/0001: retro_cheat_set heap-copies the code and stops at MAX_CHEATS parts; the 151st part
-# wrote past cheatlist[] and codes over 255 chars were cut.
+# wrote past cheatlist[] and codes over 255 chars were cut. 0002: RAM Cart Size "disabled" no longer crashes a Sega CD game.
 genesis_plus_gx_REPO = https://github.com/libretro/Genesis-Plus-GX
 genesis_plus_gx_HASH = 51348f65738b0c75f4b8b4488fbc67645e3769af
 genesis_plus_gx_LICENSE = LICENSE.txt core/ntsc/license.txt
@@ -240,6 +240,7 @@ race_HASH = c7810dd7f172827bfa2004813bc000b13786636b
 race_LICENSE = license.txt
 
 # patches/mednafen_pce_fast/0001: retro_cheat_set heap-copies the code; upstream truncates it at 255 chars, dropping later parts.
+# 0002: Arcade Card states keep the names older ones have, and both names are read.
 mednafen_pce_fast_REPO = https://github.com/libretro/beetle-pce-fast-libretro
 mednafen_pce_fast_HASH = 2de1ce1c3f237b161c126c54ba407990bb86d1e9
 mednafen_pce_fast_LICENSE = COPYING mednafen/tremor/COPYING
@@ -334,7 +335,7 @@ pcsx_rearmed_FLAGS = USE_LIBRETRO_VFS=1
 # target swanstation_libretro (empty prefix, build root, OUTPUT_NAME swanstation_libretro_android on Android). No
 # submodules. GLES hardware renderer through the libretro HW context. patches/swanstation.patch: a PBP whose TOC is all
 # zero (Tekken 3 SLPS-01300) opens as one data track (PCSX-ReARMed's fallback), sized from its block table; save states
-# are unchanged by it.
+# are unchanged by it. patches/swanstation/0001: a state whose disc has another file name here uses the inserted disc.
 swanstation_REPO = https://github.com/libretro/swanstation
 swanstation_HASH = c79458aa0b1ec2b19705e4d1f2a9971db9b2590e
 swanstation_LICENSE = LICENSE
@@ -652,6 +653,7 @@ ppsspp: $(OUTPUT_ROOT)/system/PPSSPP/.staged
 
 # Deviation, like ppsspp's: prboom needs prboom.wad (its own game data, 143 KB, shipped in the repo) in the system
 # dir, so stage it next to the core; install copies output/system/ to the app's assets/system/.
+# patches/prboom/0001: states and saves of another layout are refused instead of hanging the core.
 $(OUTPUT_ROOT)/system/prboom.wad: $(OUTPUT_ROOT)/prboom_libretro_android.so
 	mkdir -p $(OUTPUT_ROOT)/system
 	cp $(SRC_ROOT)/prboom/prboom.wad $@

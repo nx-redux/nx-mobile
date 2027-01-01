@@ -208,13 +208,14 @@ static nl_reason reason_now(void) {
 
 /* ---------------------------------------------------------------- delivered packets */
 
-static uint8_t got[16][NL_MAX_PAYLOAD];
-static size_t got_len[16];
+#define GOT_MAX 64
+static uint8_t got[GOT_MAX][NL_MAX_PAYLOAD];
+static size_t got_len[GOT_MAX];
 static int got_n;
 
 static void collect(const uint8_t* b, size_t n, void* ctx) {
 	(void)ctx;
-	if (got_n < 16) {
+	if (got_n < GOT_MAX) {
 		memcpy(got[got_n], b, n);
 		got_len[got_n++] = n;
 	}
@@ -599,6 +600,103 @@ static int case_leave_sends_disconnect(uint16_t port) {
 	return 0;
 }
 
+/* A menu opened while the host still waits: the joiner is told once it is in. */
+static int case_pause_before_ready_reaches_the_joiner(uint16_t port) {
+	CHECK(nl_start(NL_ROLE_HOST, "127.0.0.1", port, "auto", fake_clock) == 0);
+	nl_pause();
+	int fd = raw_connect(port, 2000);
+	CHECK(fd >= 0);
+	CHECK(send_pkt(fd, NL_CMD_READY, no_payload, 0, 1) == 0);
+	const uint8_t on = 1;
+	CHECK(expect_pkt(fd, NL_CMD_READY, "auto", 5, 2000) == 0);
+	CHECK(expect_pkt(fd, NL_CMD_PAUSE, &on, 1, 1000) == 0);
+	close(fd);
+	return 0;
+}
+
+/* Leaving from the menu: the peer's game, held by our HOLD, is let go before the DISCONNECT. */
+static int case_leave_from_a_menu_releases_the_peer(uint16_t port) {
+	int fd = linked_host(port, "auto");
+	CHECK(fd >= 0);
+	CHECK(send_pkt(fd, NL_CMD_SIO_DATA, nxls, NL_NXLS_SIZE, 1) == 0);
+	CHECK(frames_until(1) == 0);
+	nl_pause();
+	pkt p;
+	for (int i = 0; i < 3; i++) /* PAUSE 1, HOLD 1 twice */
+		CHECK(read_pkt(fd, &p, 1000) == 0);
+	nl_leave();
+	CHECK(read_pkt(fd, &p, 1000) == 0 && p.cmd == NL_CMD_PAUSE && p.size == 1 && p.data[0] == 0);
+	for (int i = 0; i < 2; i++)
+		CHECK(read_pkt(fd, &p, 1000) == 0 && p.cmd == NL_CMD_SIO_DATA && p.data[4] == NL_NXLS_HOLD && p.data[12] == 0);
+	CHECK(read_pkt(fd, &p, 1000) == 0 && p.cmd == NL_CMD_DISCONNECT);
+	CHECK(peer_closed(fd, 1000));
+	close(fd);
+	return 0;
+}
+
+/* More than either queue holds, inside a pause of the peer: nothing is lost or reordered, and the PAUSE 0 behind it all
+ * still gets through. */
+static int case_full_queues_lose_nothing(uint16_t port) {
+	int fd = linked_host(port, "auto");
+	CHECK(fd >= 0);
+	const uint8_t on = 1, off = 0;
+	for (int lockstep = 0; lockstep < 2; lockstep++) {
+		CHECK(send_pkt(fd, NL_CMD_PAUSE, &on, 1, 1) == 0);
+		CHECK(wait_state(NL_PEER_PAUSED, 1000) == 0);
+		uint8_t m[NL_NXLS_SIZE];
+		memcpy(m, nxls, sizeof(m));
+		m[0] = lockstep ? 'N' : 'x';
+		for (int i = 0; i < 50; i++) {
+			m[8] = (uint8_t)i;
+			CHECK(send_pkt(fd, NL_CMD_SIO_DATA, m, sizeof(m), 1) == 0);
+		}
+		CHECK(send_pkt(fd, NL_CMD_PAUSE, &off, 1, 1) == 0);
+		nap_ms(100); /* more than fits is on its way before the first frame */
+		got_reset();
+		CHECK(frames_until(50) == 0);
+		CHECK(got_n == 50);
+		for (int i = 0; i < 50; i++)
+			CHECK(got_len[i] == NL_NXLS_SIZE && got[i][8] == i);
+		CHECK(wait_state(NL_LINKED, 1000) == 0);
+	}
+	close(fd);
+	return 0;
+}
+
+static int case_connection_reset_is_an_io_end(uint16_t port) {
+	int lfd;
+	int fd = linked_client(port, "auto", &lfd);
+	CHECK(fd >= 0);
+	struct linger hard = {1, 0};
+	setsockopt(fd, SOL_SOCKET, SO_LINGER, &hard, sizeof(hard));
+	close(fd);
+	CHECK(wait_state(NL_ENDED, 1000) == 0);
+	CHECK(reason_now() == NL_REASON_IO);
+	close(lfd);
+	return 0;
+}
+
+/* A peer that stopped reading: once the socket takes nothing more for 2 s the session ends. */
+static int case_stuck_send_queue_ends(uint16_t port) {
+	int fd = linked_host(port, "auto");
+	CHECK(fd >= 0);
+	static uint8_t big[NL_MAX_PAYLOAD];
+	for (int i = 0; i < 20000 && nl_get_state(NULL, NULL) == NL_LINKED; i++) {
+		if (nl_send(big, sizeof(big), 1) != 0)
+			break;
+		if (i % 64 == 0)
+			nap_ms(1);
+	}
+	for (int i = 0; i < 20 && nl_get_state(NULL, NULL) == NL_LINKED; i++) {
+		nap_ms(50);
+		fake_add(500);
+	}
+	CHECK(nl_get_state(NULL, NULL) == NL_ENDED);
+	CHECK(reason_now() == NL_REASON_IO);
+	close(fd);
+	return 0;
+}
+
 static int case_oversize_packet_is_skipped(uint16_t port) {
 	int fd = linked_host(port, "auto");
 	CHECK(fd >= 0);
@@ -638,6 +736,23 @@ static int case_host_takes_back_a_joiner_that_reloads(uint16_t port) {
 	got_reset();
 	CHECK(frames_until(1) == 0);
 	CHECK(got_len[0] == 3 && memcmp(got[0], "abc", 3) == 0);
+	close(fd);
+	return 0;
+}
+
+static int case_host_takes_back_a_second_reload(uint16_t port) {
+	int fd = linked_host(port, "auto");
+	CHECK(fd >= 0);
+	for (int i = 0; i < 2; i++) {
+		CHECK(send_pkt(fd, NL_CMD_DISCONNECT, no_payload, 0, 1) == 0);
+		close(fd);
+		CHECK(wait_state(NL_CONNECTING, 1000) == 0);
+		fd = raw_connect(port, 2000);
+		CHECK(fd >= 0);
+		CHECK(send_pkt(fd, NL_CMD_READY, no_payload, 0, 1) == 0);
+		CHECK(expect_pkt(fd, NL_CMD_READY, "auto", 5, 2000) == 0);
+		CHECK(wait_state(NL_LINKED, 1000) == 0);
+	}
 	close(fd);
 	return 0;
 }
@@ -771,7 +886,7 @@ static void local_case(const char* name, case_fn fn) {
 int main(void) {
 	setvbuf(stdout, NULL, _IOLBF, 0);
 	/* Below the ephemeral range (from 32768 on Linux): a listen port there can collide with this test's own outgoing sockets. */
-	next_port = (uint16_t)(20000 + (getpid() % 180) * 50);
+	next_port = (uint16_t)(20000 + (getpid() % 120) * 80);
 
 	local_case("header_and_lockstep_detection", case_header_and_lockstep_detection);
 	local_case("start_refuses_bad_input", case_start_refuses_bad_input);
@@ -794,8 +909,14 @@ int main(void) {
 	local_case("local_pause_ends_after_30s", case_local_pause_ends_after_30s);
 	local_case("peer_pause_freezes_then_times_out", case_peer_pause_freezes_then_times_out);
 	local_case("leave_sends_disconnect", case_leave_sends_disconnect);
+	local_case("pause_before_ready_reaches_the_joiner", case_pause_before_ready_reaches_the_joiner);
+	local_case("leave_from_a_menu_releases_the_peer", case_leave_from_a_menu_releases_the_peer);
+	local_case("full_queues_lose_nothing", case_full_queues_lose_nothing);
+	local_case("connection_reset_is_an_io_end", case_connection_reset_is_an_io_end);
+	local_case("stuck_send_queue_ends", case_stuck_send_queue_ends);
 	local_case("oversize_packet_is_skipped", case_oversize_packet_is_skipped);
 	local_case("host_takes_back_a_joiner_that_reloads", case_host_takes_back_a_joiner_that_reloads);
+	local_case("host_takes_back_a_second_reload", case_host_takes_back_a_second_reload);
 	local_case("host_keeps_the_end_after_data", case_host_keeps_the_end_after_data);
 	local_case("host_ends_a_late_leave", case_host_ends_a_late_leave);
 	local_case("release_reaches_a_held_core", case_release_reaches_a_held_core);

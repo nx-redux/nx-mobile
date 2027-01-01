@@ -206,9 +206,8 @@ object CoreRegistry {
     // SwanStation (libretro's DuckStation fork), the PSX folder's core as on the Brick (PSX.pak). Content through the
     // runner's VFS (the core's vfs_hybrid falls back to the frontend when a local open fails). Its BIOS is
     // Bios/PSX/scph5500.bin (JP), scph5501.bin (US) or scph5502.bin (EU); without one it boots its built-in OpenBIOS.
-    // Its DualShock is 261 (CoreDescriptor.SWANSTATION_DUALSHOCK): the Brick's 517 (minarch_gamepad_type 1) is
-    // swanstation's Analog Joystick, a flight stick most games ignore (Marvel Super Heroes took no buttons). Netplay
-    // with a handheld on 517 mismatches.
+    // Its DualShock is 261 (CoreDescriptor.SWANSTATION_DUALSHOCK), which the handheld uses too: 517 is swanstation's Analog
+    // Joystick, a flight stick most games ignore (Marvel Super Heroes took no buttons).
     private val swanstation = CoreDescriptor(
         "swanstation", "libswanstation_libretro_android.so",
         setOf("exe", "psexe", "cue", "bin", "img", "iso", "chd", "pbp", "ecm", "mds", "psf", "m3u"),

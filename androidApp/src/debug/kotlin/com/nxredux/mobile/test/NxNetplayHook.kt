@@ -5,6 +5,7 @@ import com.nxredux.mobile.library.CompanionLookup
 import com.nxredux.mobile.library.DiscSheet
 import com.nxredux.mobile.library.DiscSideFiles
 import com.nxredux.mobile.netplay.AndroidNetplay
+import com.nxredux.mobile.netplay.GameCheck
 import com.nxredux.mobile.netplay.NetplayChannel
 import com.nxredux.mobile.netplay.NetplayRole
 import com.nxredux.mobile.netplay.NetplaySession
@@ -68,20 +69,22 @@ internal object NxNetplayHook {
                 pad != null -> np.settledSegaPad(pad, core, rom, FileRefs.of(path))
                 else -> runCatching { np.segaPadSetting(tag, core, rom, FileRefs.of(path)) }.getOrDefault(SegaPadType.AUTO)
             }
+            val check: suspend (String) -> GameCheck = { run -> np.gameCheck(tag, run, rom, FileRefs.of(path), FileRefs.of(file.parent ?: "/")) }
             NxLog.i(TAG, "NETPLAY $role $rom on $core, pad ${offered ?: "none"}")
             val agreed = try {
                 if (host) {
                     NxTestResults.write(app, "netplay", "state" to "listening")
                     val ch = np.accept()
                     val out = ch.use {
-                        Wizard.host(it, HostOffer(game, tag, core, core, usb = false, pad = offered), saves = { np.hostSaves(tag, rom, FileRefs.of(path)) })
+                        Wizard.host(it, HostOffer(game, tag, core, core, usb = false, pad = offered), saves = { run -> np.hostSaves(tag, rom, FileRefs.of(path), run) },
+                            checkFor = check)
                     }
                     if (out !is HostOutcome.Started) { refuse("turned: ${(out as HostOutcome.Turned).reason}"); return@launch }
                     NetplaySession(NetplayRole.HOST, out.peer, out.core, descriptor.id, out.emptySaves, segaPad = out.pad)
                 } else {
                     val ch = connect(np, peer!!) ?: run { refuse("no connection to $peer"); return@launch }
                     val out = ch.use {
-                        Wizard.client(it, ClientOffer(game, false, tag, core, core, usb = false, mayRetry = false, pad = offered), np.clientSink(rom))
+                        Wizard.client(it, ClientOffer(game, false, tag, core, core, usb = false, mayRetry = false, pad = offered), np.clientSink(rom), checkFor = check)   // a difference is joined anyway
                     }
                     if (out !is ClientOutcome.Started) { refuse("join: $out"); return@launch }
                     NetplaySession(NetplayRole.CLIENT, peer, out.core, descriptor.id, segaPad = out.pad)

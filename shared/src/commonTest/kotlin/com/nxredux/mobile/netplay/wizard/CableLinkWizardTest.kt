@@ -90,7 +90,7 @@ class CableLinkWizardTest {
         // An older peer (no cl=1) joining a Cable Link host gets the new reason.
         val (h, c) = PipeChannel.pair()
         val hostJob = async { Wizard.host(h, hostOffer(offer(ruby, FakeFiles(ruby, null))), saves = { error("none") }) }
-        c.writeLine("HELLO 2 $rubyEsc client caps=core=gpsp,tag=GBA,wl=poke")
+        c.writeLine("HELLO 3 $rubyEsc client caps=core=gpsp,tag=GBA,wl=poke")
         assertEquals("REJECT cablelink", c.readLine(1000))
         assertEquals(HostOutcome.Turned("cablelink"), hostJob.await())
 
@@ -98,7 +98,7 @@ class CableLinkWizardTest {
         val (h2, c2) = PipeChannel.pair()
         val joinJob = async { Wizard.client(c2, clientOffer(offer(ruby, FakeFiles(ruby, null))), FakeSaveSink()) }
         assertEquals("core=mgba,tag=GBA,cl=1", HelloCodec.parse(h2.readLine(1000))!!.caps)
-        h2.writeLine("HELLO 2 $rubyEsc host 2 caps=core=gpsp,tag=GBA,wl=poke")
+        h2.writeLine("HELLO 3 $rubyEsc host 2 caps=core=gpsp,tag=GBA,wl=poke")
         assertEquals(ClientOutcome.Refused(NetplayText.CABLE_LINK_NOT_PICKED), joinJob.await())
         assertEquals("REJECT cablelink", h2.readLine(1000))
     }
@@ -149,7 +149,7 @@ class CableLinkWizardTest {
         val (h, c) = PipeChannel.pair()
         val joinJob = async { Wizard.client(c, clientOffer(offer(sapphire, clientFiles), game = "x", any = true), FakeSaveSink()) }
         h.readLine(1000)
-        h.writeLine("HELLO 2 $rubyEsc host 2 caps=core=mgba,tag=GBA,cl=1")
+        h.writeLine("HELLO 3 $rubyEsc host 2 caps=core=mgba,tag=GBA,cl=1")
         h.writeLine("CABLE $rubyHash ${ruby.size} none")
         assertEquals("CABLE $sapphireHash ${sapphire.size} none", h.readLine(1000))
         assertEquals("NEED $rubyHash", h.readLine(1000))
@@ -165,7 +165,7 @@ class CableLinkWizardTest {
         val (h2, c2) = PipeChannel.pair()
         val join2 = async { Wizard.client(c2, clientOffer(offer(sapphire, FakeFiles(sapphire, null))), FakeSaveSink()) }
         h2.readLine(1000)
-        h2.writeLine("HELLO 2 $rubyEsc host 2 caps=core=mgba,tag=GBA,cl=1")
+        h2.writeLine("HELLO 3 $rubyEsc host 2 caps=core=mgba,tag=GBA,cl=1")
         h2.writeLine("CABLE ../../etc/passwd 3000 none")
         assertEquals(ClientOutcome.Refused(NetplayText.UNEXPECTED), join2.await())
     }
@@ -234,8 +234,8 @@ class CableLinkWizardTest {
         val caps = Caps.of("mgba", "MGBA", auto = true, wl = "poke", cableLink = true)
         assertEquals("core=mgba,tag=MGBA,cl=1", caps)
         assertTrue(Caps.isValid(caps))
-        assertTrue(HelloCodec.parse("HELLO 2 $rubyEsc client caps=$caps")!!.cableLink)
-        assertEquals(false, HelloCodec.parse("HELLO 2 $rubyEsc client caps=core=mgba,tag=MGBA,cl=0")!!.cableLink)
+        assertTrue(HelloCodec.parse("HELLO 3 $rubyEsc client caps=$caps")!!.cableLink)
+        assertEquals(false, HelloCodec.parse("HELLO 3 $rubyEsc client caps=core=mgba,tag=MGBA,cl=0")!!.cableLink)
         assertEquals("REJECT cablelink", Reject(com.nxredux.mobile.netplay.RejectReason.CABLE_LINK).format())
         assertTrue("cablelink".length <= Reject.REASON_MAX)
         assertEquals(Reject(com.nxredux.mobile.netplay.RejectReason.CABLE_LINK), Reject.parse("REJECT cablelink"))
@@ -248,7 +248,7 @@ class CableLinkWizardTest {
         val (h, c) = PipeChannel.pair()
         val join = async { Wizard.client(c, clientOffer(offer(sapphire, files), game = "x", any = true), FakeSaveSink()) }
         h.readLine(1000)
-        h.writeLine("HELLO 2 $rubyEsc host 2 caps=core=mgba,tag=GBA,cl=1")
+        h.writeLine("HELLO 3 $rubyEsc host 2 caps=core=mgba,tag=GBA,cl=1")
         h.writeLine("CABLE $romHash $romSize none")
         return h to join
     }
@@ -328,7 +328,7 @@ class CableLinkWizardTest {
         val (h, c) = PipeChannel.pair()
         val hostFiles = FakeFiles(ruby, null, library = mapOf(sapphireHash to "/roms/Sapphire.gba"))
         val hostJob = async { Wizard.host(h, hostOffer(offer(ruby, hostFiles)), saves = { error("none") }) }
-        c.writeLine("HELLO 2 $rubyEsc client caps=core=mgba,tag=GBA,cl=1")
+        c.writeLine("HELLO 3 $rubyEsc client caps=core=mgba,tag=GBA,cl=1")
         c.readLine(1000); c.readLine(1000)   // HELLO, CABLE
         c.writeLine("CABLE $sapphireHash ${sapphire.size} none")
         c.writeLine("NEED $rubyHash")
@@ -341,7 +341,7 @@ class CableLinkWizardTest {
         // A joiner whose save line is wrong.
         val (h2, c2) = PipeChannel.pair()
         val hostJob2 = async { Wizard.host(h2, hostOffer(offer(ruby, FakeFiles(ruby, null, library = mapOf(rubyHash to "/roms/Ruby.gba")))), saves = { error("none") }) }
-        c2.writeLine("HELLO 2 $rubyEsc client caps=core=mgba,tag=GBA,cl=1")
+        c2.writeLine("HELLO 3 $rubyEsc client caps=core=mgba,tag=GBA,cl=1")
         c2.readLine(1000); c2.readLine(1000)
         c2.writeLine("CABLE $rubyHash ${ruby.size} none")
         c2.writeLine("NEED none")

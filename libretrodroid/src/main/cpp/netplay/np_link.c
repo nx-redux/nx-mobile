@@ -50,6 +50,7 @@
 #define NL_CONNECT_TIMEOUT_MS 5000
 #define NL_POLL_MS 20		  // network thread poll slice (re-checks timers)
 #define NL_FINAL_FLUSH_MS 500 // real time spent flushing DISCONNECT on the way out
+#define NL_SETTLE_MS 50		  // after a leave from an open menu: real time for the peer to read the release before the close
 #define NL_REJOIN_WINDOW_MS 10000 // host: a joiner leaving this soon after READY, before any data, is taken back
 #define NL_RFU_SLOTS 32		  // MAX_PENDING_PACKETS
 #define NL_LS_SLOTS 16		  // LS_PENDING
@@ -88,12 +89,14 @@ static struct {
 	bool rejoin;	   // host, network thread: the joiner left early; run_session takes it back (never seen unlocked)
 	np_outq out;
 	uint64_t out_since; // when the queue last stopped moving (0: moving or empty)
+	bool settle;		// close_session waits NL_SETTLE_MS before it closes
 	// reader
 	uint8_t hdr[NL_HDR_SIZE];
 	size_t hdr_have, payload_have, skip;
 	uint8_t cmd;
 	uint16_t size;
 	uint8_t payload[NL_MAX_PAYLOAD];
+	size_t rx_off, rx_len; // rx_scratch bytes [off, len) held back while a queue below is full
 	// received, not yet handed to the core
 	nl_pkt rfu[NL_RFU_SLOTS];
 	int rfu_head, rfu_n;
@@ -132,10 +135,16 @@ static void reset_fields(void) {
 
 static void reset_reader(void) {
 	nl.hdr_have = nl.payload_have = nl.skip = 0;
+	nl.rx_off = nl.rx_len = 0;
 }
 
 static bool is_live(void) {
 	return nl.started && nl.phase != NL_ENDED && nl.phase != NL_FAILED;
+}
+
+// Nothing more is read then: TCP holds the peer's packets until the core took the queued ones.
+static bool queues_full(void) {
+	return nl.rfu_n >= NL_RFU_SLOTS || nl.ls_n >= NL_LS_SLOTS;
 }
 
 static bool is_linked(void) {
@@ -233,6 +242,16 @@ static void send_pause(bool paused) {
 		send_hold(paused);
 }
 
+// This side ends the session. From an open menu it lets go of the peer's game first, which may be held by our HOLD.
+static void leave_session(void) {
+	if (is_linked() && nl.local_paused) {
+		nl.local_paused = false;
+		nl.settle = true;
+		send_pause(false);
+	}
+	end_session(NL_ENDED, NL_REASON_NONE, true);
+}
+
 static void linked(uint64_t now) {
 	nl.hs = HS_DONE;
 	nl.phase = NL_LINKED;
@@ -308,19 +327,13 @@ static void handle_packet(uint64_t now) {
 		if (n == 0)
 			break;
 		if (nl_is_lockstep(p, n)) {
-			if (nl.ls_n < NL_LS_SLOTS) {
-				memcpy(nl.ls[(nl.ls_head + nl.ls_n) % NL_LS_SLOTS], p, NL_NXLS_SIZE);
-				nl.ls_n++;
-			} else {
-				NP_LOG("link: real-cable queue full, one message dropped");
-			}
-		} else if (nl.rfu_n < NL_RFU_SLOTS) {
+			memcpy(nl.ls[(nl.ls_head + nl.ls_n) % NL_LS_SLOTS], p, NL_NXLS_SIZE);
+			nl.ls_n++;
+		} else {
 			nl_pkt* q = &nl.rfu[(nl.rfu_head + nl.rfu_n) % NL_RFU_SLOTS];
 			q->len = n;
 			memcpy(q->data, p, n);
 			nl.rfu_n++;
-		} else {
-			NP_LOG("link: packet queue full, one packet dropped");
 		}
 		break;
 	case NL_CMD_HEARTBEAT:
@@ -345,8 +358,11 @@ static void handle_packet(uint64_t now) {
 	}
 }
 
-static void process_bytes(const uint8_t* b, size_t n, uint64_t now) {
-	while (n > 0 && is_live() && !nl.rejoin) {
+// Parses the received bytes, up to the packet that fills a queue; the rest waits in rx_scratch.
+static void process_bytes(uint64_t now) {
+	const uint8_t* b = rx_scratch + nl.rx_off;
+	size_t n = nl.rx_len - nl.rx_off;
+	while (n > 0 && is_live() && !nl.rejoin && !queues_full()) {
 		if (nl.skip > 0) {
 			size_t k = n < nl.skip ? n : nl.skip;
 			nl.skip -= k;
@@ -392,6 +408,7 @@ static void process_bytes(const uint8_t* b, size_t n, uint64_t now) {
 			handle_packet(now);
 		}
 	}
+	nl.rx_off = nl.rx_len - n;
 }
 
 static void check_timers(uint64_t now) {
@@ -488,13 +505,17 @@ static int run_session(int fd, int wake_fd) {
 			pthread_mutex_unlock(&nl_mutex);
 			return 1;
 		}
+		process_bytes(now); // what a full queue held back
 		bool quit = should_quit();
 		bool want_out = np_outq_pending(&nl.out);
+		bool held_back = nl.rx_off < nl.rx_len;
 		pthread_mutex_unlock(&nl_mutex);
 		if (quit)
 			return 0;
 
-		struct pollfd p[2] = {{fd, (short)(POLLIN | (want_out ? POLLOUT : 0)), 0}, {wake_fd, POLLIN, 0}};
+		// Held back with nothing to send: the socket is left alone (fd -1), or a closed one would end every poll at once.
+		struct pollfd p[2] = {{held_back && !want_out ? -1 : fd, (short)((held_back ? 0 : POLLIN) | (want_out ? POLLOUT : 0)), 0},
+							  {wake_fd, POLLIN, 0}};
 		int r = poll(p, 2, NL_POLL_MS);
 		if (r < 0 && errno != EINTR) {
 			pthread_mutex_lock(&nl_mutex);
@@ -505,12 +526,14 @@ static int run_session(int fd, int wake_fd) {
 		if (p[1].revents & POLLIN)
 			np_wake_drain(wake_fd);
 
-		if (p[0].revents & (POLLIN | POLLHUP | POLLERR)) {
+		if (!held_back && (p[0].revents & (POLLIN | POLLHUP | POLLERR))) {
 			ssize_t n = recv(fd, rx_scratch, sizeof(rx_scratch), 0);
 			int err = errno;
 			pthread_mutex_lock(&nl_mutex);
 			if (n > 0) {
-				process_bytes(rx_scratch, (size_t)n, now_ms());
+				nl.rx_off = 0;
+				nl.rx_len = (size_t)n;
+				process_bytes(now_ms());
 			} else if (n == 0 || (err != EAGAIN && err != EWOULDBLOCK && err != EINTR)) {
 				if (nl.hs == HS_HOST_WAIT) {
 					drop_joiner(fd);
@@ -549,7 +572,10 @@ static bool flush_pending(int fd) {
 
 // Send what is still queued (DISCONNECT) for a moment, then close. No linger for the peer's FIN (the engine has one).
 static void close_session(int fd) {
-	np_tcp_final_flush(fd, flush_pending, NL_FINAL_FLUSH_MS, NL_POLL_MS, 0, NULL, 0);
+	pthread_mutex_lock(&nl_mutex);
+	int settle_ms = nl.settle ? NL_SETTLE_MS : 0;
+	pthread_mutex_unlock(&nl_mutex);
+	np_tcp_final_flush(fd, flush_pending, NL_FINAL_FLUSH_MS, NL_POLL_MS, settle_ms, 0, NULL, 0);
 	pthread_mutex_lock(&nl_mutex);
 	nl.sock = -1;
 	np_outq_clear(&nl.out);
@@ -703,7 +729,7 @@ void nl_resume(void) {
 void nl_leave(void) {
 	atomic_store(&release_owed, true);
 	pthread_mutex_lock(&nl_mutex);
-	end_session(NL_ENDED, NL_REASON_NONE, true);
+	leave_session();
 	pthread_mutex_unlock(&nl_mutex);
 }
 
@@ -740,7 +766,8 @@ int nl_frame(nl_deliver_fn deliver, void* ctx) {
 	int nls = 0, nrfu = 0;
 	if (nl.started && is_live()) {
 		run = !nl.local_paused && nl.phase != NL_PEER_PAUSED;
-		if (run && is_linked()) {
+		// A full queue is handed over while paused too: the peer's PAUSE 0 or DISCONNECT may be waiting behind it.
+		if ((run || queues_full()) && is_linked()) {
 			while (nl.ls_n > 0) {
 				memcpy(frame_ls[nls++], nl.ls[nl.ls_head], NL_NXLS_SIZE);
 				nl.ls_head = (nl.ls_head + 1) % NL_LS_SLOTS;
@@ -758,6 +785,8 @@ int nl_frame(nl_deliver_fn deliver, void* ctx) {
 				nl.ls_seen = true;
 				atomic_store(&ls_traffic, true);
 			}
+			if (nl.rx_off < nl.rx_len)
+				wake_thread(); // there is room again for what it holds back
 		}
 	}
 	pthread_mutex_unlock(&nl_mutex);
@@ -782,6 +811,8 @@ int nl_take_lockstep(nl_deliver_fn deliver, void* ctx) {
 			if (n > 0) {
 				nl.ls_seen = true;
 				atomic_store(&ls_traffic, true);
+				if (nl.rx_off < nl.rx_len)
+					wake_thread(); // there is room again for what it holds back
 			}
 		}
 		pthread_mutex_unlock(&nl_mutex);
@@ -820,7 +851,7 @@ void nl_shutdown(void) {
 		pthread_mutex_unlock(&nl_mutex);
 		return;
 	}
-	end_session(NL_ENDED, NL_REASON_NONE, true);
+	leave_session();
 	nl.stop = true;
 	wake_thread();
 	pthread_t thread = nl.thread;

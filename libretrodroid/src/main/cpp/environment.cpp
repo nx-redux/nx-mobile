@@ -40,6 +40,7 @@
 #include "corelog.h"
 #include "avtiming.h"
 #include "netplay/linkhooks.h"
+#include "netplay/netplayhooks.h"
 #include "netplay/dslinkhooks.h"
 #include "netplay/nx_nds_radio.h"
 #include "netplay/nx_3ds_link.h"
@@ -156,6 +157,7 @@ void Environment::deinitialize() {
     useVirtualFileSystem = false;
     enableMicrophone = false;
     shutdownRequest.reset();
+    fbneo = false;
     preferVulkan = false;
     useVulkan = false;
     loggedVulkanInterface = false;
@@ -806,7 +808,11 @@ bool Environment::handle_callback_environment(unsigned cmd, void *data) {
 
         case RETRO_ENVIRONMENT_GET_AUDIO_VIDEO_ENABLE:
             LOGD("Called RETRO_ENVIRONMENT_GET_AUDIO_VIDEO_ENABLE");
-            return false;
+            // FBNeo's netplay layout (with the EEPROM, without the high scores), as the handheld asks for in the state
+            // exchange. Not for other cores: snes9x and Genesis Plus GX write their normal states there, as on the handheld.
+            if (!fbneo || data == nullptr || !libretrodroid::netplay::active()) return false;
+            *((int*) data) = 1 | 2 | 4;   // video, audio, fast savestates
+            return true;
 
         case RETRO_ENVIRONMENT_GET_USERNAME:
             if (username.empty()) return false;

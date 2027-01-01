@@ -78,7 +78,7 @@ fun NetplaySheet(
         when (page) {
             is NetplayPage.Hosting, is NetplayPage.Progress -> Unit
             is NetplayPage.Error -> onButton(NxButton.A)
-            is NetplayPage.Role, is NetplayPage.Hosts, is NetplayPage.JoinAnyway -> onButton(NxButton.B)
+            is NetplayPage.Role, is NetplayPage.Hosts, is NetplayPage.JoinAnyway, is NetplayPage.FilesDiffer -> onButton(NxButton.B)
             null -> Unit
         }
     }
@@ -105,7 +105,7 @@ private fun ColumnScope.NetplayDrawerBody(
         is NetplayPage.Role -> page.title
         is NetplayPage.Hosting -> page.title
         is NetplayPage.Hosts -> NetplayText.SELECT_HOST
-        is NetplayPage.JoinAnyway -> NetplayText.TITLE
+        is NetplayPage.JoinAnyway, is NetplayPage.FilesDiffer -> NetplayText.TITLE
         is NetplayPage.Progress -> page.title
         is NetplayPage.Error -> NetplayText.TITLE
     }
@@ -194,15 +194,8 @@ private fun ColumnScope.NetplayDrawerBody(
                     }
                 }
             }
-            is NetplayPage.JoinAnyway -> {
-                val scroll = rememberStepScroll(steps = scrollSteps)
-                Column(Modifier.weight(1f).fillMaxWidth().then(contentInset).nxStepScroll(scroll).padding(top = 14.dp)) {
-                    Text(page.text, color = colors.listText, fontFamily = LocalNxFontWeights.current, fontWeight = FontWeight.Normal, fontSize = nxDialogBody())
-                }
-                NxModalActionRow(listOf("Join", "Back") + sheetScrollWord(scroll, scrollSteps), focus = -1, spare = 2) {
-                    when (it) { 0 -> onButton(NxButton.A); 1 -> onButton(NxButton.B); else -> scroll.onScrollHint() }
-                }
-            }
+            is NetplayPage.JoinAnyway -> Question(page.text, "Join", scrollSteps, contentInset, onButton)
+            is NetplayPage.FilesDiffer -> Question(page.text, NetplayText.CONTINUE, scrollSteps, contentInset, onButton)
             is NetplayPage.Progress -> {
                 // Every Progress page is a step on its way (reading, connecting, copying, starting).
                 CentredNote(page.line, Modifier.weight(1f).fillMaxWidth().then(contentInset), NxNotePlace.PANEL, wait = true)
@@ -263,4 +256,16 @@ private fun SheetNote(text: String) {
         text, Modifier.padding(horizontal = NxPadRingRoom).fillMaxWidth().border(1.dp, colors.inkLine, RoundedCornerShape(10.dp)).padding(horizontal = 10.dp, vertical = 8.dp),
         color = colors.hint, fontFamily = LocalNxFont.current, fontSize = nxModalSmall(),
     )
+}
+
+/** A question to read, over [yes] (A) and Back (B). */
+@Composable
+private fun ColumnScope.Question(text: String, yes: String, scrollSteps: Flow<Int>?, inset: Modifier, onButton: (NxButton) -> Unit) {
+    val scroll = rememberStepScroll(steps = scrollSteps)
+    Column(Modifier.weight(1f).fillMaxWidth().then(inset).nxStepScroll(scroll).padding(top = 14.dp)) {
+        Text(text, color = LocalNxColors.current.listText, fontFamily = LocalNxFontWeights.current, fontWeight = FontWeight.Normal, fontSize = nxDialogBody())
+    }
+    NxModalActionRow(listOf(yes, "Back") + sheetScrollWord(scroll, scrollSteps), focus = -1, spare = 2) {
+        when (it) { 0 -> onButton(NxButton.A); 1 -> onButton(NxButton.B); else -> scroll.onScrollHint() }
+    }
 }

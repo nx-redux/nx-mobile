@@ -29,6 +29,13 @@ object SyncAreas {
         "+ /*-*/**",
         "- *",
     )
+
+    /**
+     * Rules a client and an export put before [SHARED_RULES]: native PICO-8's home on a handheld (its config, Splore
+     * cache and favourites). The daemon goes without them: it would refuse a file a peer still sends and fail that peer's step.
+     */
+    val CLIENT_SHARED_RULES: List<String> = listOf("- /P8-native/")
+
     /** The `Saves/` exclude patterns, the rsync side of [isJunk]. */
     val SAVES_EXCLUDES: List<String> = listOf("._*", ".DS_Store", "*.tmp", "*.part")
 
@@ -73,8 +80,8 @@ object SyncAreas {
         "/PSP/SYSTEM/",
     )
 
-    /** [SHARED_RULES] as rsync client arguments, one `--filter=` each, in order. */
-    fun sharedFilterArgs(): List<String> = SHARED_RULES.map { "--filter=$it" }
+    /** [CLIENT_SHARED_RULES] and [SHARED_RULES] as rsync client arguments, one `--filter=` each, in order. */
+    fun sharedFilterArgs(): List<String> = (CLIENT_SHARED_RULES + SHARED_RULES).map { "--filter=$it" }
     /**
      * [SAVES_EXCLUDES] and [SAVES_PER_DEVICE] as rsync client arguments, one `--exclude=` each. A client's excludes cover
      * both directions: its own list when it sends, and the daemon's list when it receives.
@@ -99,7 +106,7 @@ object SyncAreas {
         return Rule(include, anchored, dirOnly, glob(p))
     }
 
-    private val rules: List<Rule> = SHARED_RULES.map { rule(it.substring(2), include = it[0] == '+') }
+    private val rules: List<Rule> = (CLIENT_SHARED_RULES + SHARED_RULES).map { rule(it.substring(2), include = it[0] == '+') }
 
     private val perDevice: List<Rule> = SAVES_PER_DEVICE.map { rule(it, include = false) }
 
@@ -129,8 +136,8 @@ object SyncAreas {
     }
 
     /**
-     * The file [path] (relative to `.userdata/shared`) travels: rsync walks down from the top, so each parent folder must
-     * not be excluded, and then the file itself must not be.
+     * The file [path] (relative to `.userdata/shared`) travels from this device, or into an export: rsync walks down
+     * from the top, so each parent folder must not be excluded, and then the file itself must not be.
      */
     fun inShared(path: String): Boolean {
         val parts = path.split('/')

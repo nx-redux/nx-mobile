@@ -35,6 +35,7 @@ import com.nxredux.mobile.settings.AndroidAppSettings
 import com.nxredux.mobile.settings.Prefs
 import com.nxredux.mobile.storage.AndroidHomeLocator
 import com.nxredux.mobile.storage.AndroidRefs
+import com.nxredux.mobile.storage.ImportTree
 import com.nxredux.mobile.storage.NxPaths
 import com.nxredux.mobile.storage.findSave
 import com.nxredux.mobile.storage.readSaveDecoded
@@ -53,6 +54,7 @@ import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withContext
 import java.io.Closeable
 import java.io.File
+import java.io.FileInputStream
 import java.io.IOException
 import java.net.DatagramPacket
 import java.net.DatagramSocket
@@ -61,6 +63,7 @@ import java.net.InetSocketAddress
 import java.net.ServerSocket
 import java.net.Socket
 import java.net.SocketTimeoutException
+import java.nio.channels.FileChannel
 import java.security.MessageDigest
 import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicReference
@@ -240,7 +243,7 @@ class AndroidNetplay(context: Context, private val sdRoot: () -> File) : Netplay
         }
     }
 
-    override suspend fun hostSaves(tag: String, romFileName: String, content: ContentRef): HostSaves {
+    override suspend fun hostSaves(tag: String, romFileName: String, content: ContentRef, core: String): HostSaves {
         val made = AtomicReference<RsyncHostSaves?>()
         val gen = synchronized(servingLock) { ++hostGeneration }
         /** A newer call started (B, Host again while this one sat in the blocking import): this one touches nothing more. */
@@ -273,13 +276,19 @@ class AndroidNetplay(context: Context, private val sdRoot: () -> File) : Netplay
                     // A Dreamcast game sends flycast's own files instead: its cards (or arcade saves) and console settings.
                     val found = if (dc) null else paths.findSave(sdRoot())
                     val bytes = found?.readSaveDecoded()
+                    val savesDir = File(sdRoot(), paths.savesDir)
                     val names = if (dc) {
                         val arcade = CoreRegistry.loadsArchive(tag, romFileName, naomiSets)
-                        stageDcFiles(stage, romFileName, arcade, File(sdRoot(), paths.savesDir))
-                    } else if (found == null || bytes == null) emptyList() else {
-                        val wire = if (found.name.endsWith(".srm")) "nxsave.srm" else "nxsave.sav"
-                        File(stage, wire).writeBytes(bytes)
-                        listOf(wire)
+                        stageDcFiles(stage, romFileName, arcade, savesDir)
+                    } else buildList {
+                        if (found != null && bytes != null) {
+                            val wire = if (found.name.endsWith(".srm")) "nxsave.srm" else "nxsave.sav"
+                            File(stage, wire).writeBytes(bytes)
+                            add(wire)
+                        }
+                        // A host that plays on a copy has no backup memory there: none to send.
+                        val onCopy = NetplaySaves.playsOnCopy(NetplayRole.HOST, core, CoreRegistry.forTag(tag)?.id.orEmpty())
+                        if (core == NetplaySaves.SEGA_CD_CORE && !onCopy) addAll(stageSegaCdFiles(stage, tag, romFileName, savesDir))
                     }
                     RsyncHostSaves(names, Rsync.find(context), stage, work).also {
                         made.set(it)
@@ -317,6 +326,34 @@ class AndroidNetplay(context: Context, private val sdRoot: () -> File) : Netplay
         }.sorted()
     }
 
+    /** A Sega CD host's backup memory files ([NetplaySaves.segaCdFiles]) that exist in [savesDir], staged under their wire names. */
+    private suspend fun stageSegaCdFiles(stage: File, tag: String, romFileName: String, savesDir: File): List<String> {
+        val option = setting(tag, NetplaySaves.SEGA_CD_CORE, romFileName, "genesis_plus_gx_system_bram")
+        return NetplaySaves.segaCdFiles(romFileName, perGame = option == "per game").mapNotNull { (wire, name) ->
+            val src = File(savesDir, name).takeIf { it.isFile } ?: return@mapNotNull null
+            src.copyTo(File(stage, wire), overwrite = true)
+            wire
+        }
+    }
+
+    override suspend fun gameCheck(tag: String, core: String, romFileName: String, content: ContentRef, folder: ContentRef): GameCheck = withContext(Dispatchers.IO) {
+        val refs = AndroidRefs(context.contentResolver)
+        fun <T> ContentRef.read(block: (FileChannel) -> T): T? = runCatching {
+            refs.openFd(this, "r")?.use { fd -> FileInputStream(fd.fileDescriptor).channel.use(block) }
+        }.onFailure { NxLog.w(TAG, "game check read failed", it) }.getOrNull()
+
+        val rom = content.read { GameFileCheck.rom(core, romFileName, it) }
+        val bios = content.read { game ->
+            if (!GameFileCheck.needsBios(core, romFileName, game)) return@read null
+            // The launch's own import: the BIOS a game here would open, so both sides compare what they will run.
+            val systemDir = SystemFiles.ensure(context)
+            BiosImport.sync(context, AndroidHomeLocator(context).current(), BiosFolders.forTag(tag), systemDir, GameFileCheck.biosNames(core))
+            val beside = if (core == "fbneo") ImportTree.of(context.contentResolver, folder).child(folder, GameFileCheck.NEOGEO)?.ref else null
+            GameFileCheck.bios(core, systemDir, beside?.read(GameFileCheck::crcSum))
+        }
+        GameCheck(rom, bios)
+    }
+
     private fun md5Hex(f: File): String {
         val md = MessageDigest.getInstance("MD5")
         f.inputStream().use { input ->
@@ -347,16 +384,19 @@ class AndroidNetplay(context: Context, private val sdRoot: () -> File) : Netplay
 
     override suspend fun segaPadSetting(tag: String, coreId: String, romFileName: String, content: ContentRef): String {
         // An unreadable config is Auto, still settled: picodrive must never hand the handshake an unsettled Auto.
-        val setting = try {
-            val (console, game) = AndroidEmulatorConfigStore(sdRoot).read(tag, coreId, romFileName)
-            CoreConfig.resolve(emptyMap(), console, game).values[PadOptions.SEGA_PAD]
-        } catch (e: CancellationException) {
-            throw e
-        } catch (e: Exception) {
-            NxLog.w(TAG, "Sega pad setting read failed", e)
-            null
-        }
+        val setting = setting(tag, coreId, romFileName, PadOptions.SEGA_PAD)
         return settledSegaPad(setting?.takeIf { it in SegaPadType.SETTINGS } ?: SegaPadType.AUTO, coreId, romFileName, content)
+    }
+
+    /** The game's own value of [key], else the console's, else [coreId]'s default here; null when there is none or it can't be read. */
+    private suspend fun setting(tag: String, coreId: String, romFileName: String, key: String): String? = try {
+        val (console, game) = AndroidEmulatorConfigStore(sdRoot).read(tag, coreId, romFileName)
+        CoreConfig.resolve(CoreRegistry.forId(coreId)?.defaultOptions.orEmpty(), console, game).values[key]
+    } catch (e: CancellationException) {
+        throw e
+    } catch (e: Exception) {
+        NxLog.w(TAG, "netplay: reading $key failed", e)
+        CoreRegistry.forId(coreId)?.defaultOptions?.get(key)
     }
 
     /** [setting] as [segaPadSetting] hands it to the handshake: picodrive's Auto settled from [content]'s header. */

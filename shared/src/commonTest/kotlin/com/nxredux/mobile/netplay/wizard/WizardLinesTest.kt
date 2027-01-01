@@ -1,5 +1,6 @@
 package com.nxredux.mobile.netplay.wizard
 
+import com.nxredux.mobile.netplay.GameCheck
 import com.nxredux.mobile.netplay.RejectReason
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -7,7 +8,7 @@ import kotlin.test.assertFalse
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
-/** Fixtures from nx-redux workspace/all/common/tests/test_wiz_caps.c and wizard_net.c. */
+/** Fixtures from nx-redux workspace/all/common/tests/test_wiz_caps.c and wizard_net_client.c. */
 class WizardLinesTest {
     private val esc = "\u001f"
     private val kart = "Super${esc}Mario${esc}Kart${esc}(USA)"
@@ -70,9 +71,29 @@ class WizardLinesTest {
         assertEquals("core=mgba,tag=MGBA,wl=none,auto=1", Caps.of("mgba", "MGBA", auto = true, wl = "none"))
         assertEquals("core=snes9x,tag=SFC", Caps.of("snes9x", "SFC", wl = "rfu"))   // only gpSP and mGBA say it
         assertEquals("core=gpsp,tag=GBA", Caps.of("gpsp", "GBA"))
-        val h = HelloCodec.parse("HELLO 2 $kart client caps=core=mgba,tag=MGBA,wl=poke")!!
+        val h = HelloCodec.parse("HELLO 3 $kart client caps=core=mgba,tag=MGBA,wl=poke")!!
         assertEquals("poke", h.wl)
-        assertEquals(null, HelloCodec.parse("HELLO 2 $kart client caps=core=mgba,tag=MGBA")!!.wl)
+        assertEquals(null, HelloCodec.parse("HELLO 3 $kart client caps=core=mgba,tag=MGBA")!!.wl)
+    }
+
+    @Test fun the_check_values_go_before_the_pad_when_the_token_is_full() {
+        val check = GameCheck("3926", "1f--a0")
+        assertEquals("core=fceumm,tag=FDS,rc=3926,bc=1f--a0", Caps.of("fceumm", "FDS", check = check))
+        // 63 characters, the longest that fits whole; one more folder letter or two cost the game's value, then the BIOS's
+        assertEquals("core=genesis_plus_gx,tag=GPGX,auto=1,pad=auto,rc=3926,bc=1f--a0", Caps.of("genesis_plus_gx", "GPGX", auto = true, pad = "auto", names = true, check = check))
+        assertEquals("core=genesis_plus_gx,tag=SEGACD,auto=1,pad=auto,bc=1f--a0", Caps.of("genesis_plus_gx", "SEGACD", auto = true, pad = "auto", names = true, check = check))
+        assertEquals("core=gambatte,tag=GB", Caps.of("gambatte", "GB", check = check))   // a link's two games may differ
+        assertEquals(check, HelloCodec.parse("HELLO 3 $kart host 2 caps=core=fceumm,tag=FDS,bc=1f--a0,rc=3926")!!.check)
+    }
+
+    @Test fun only_two_well_formed_values_can_differ() {
+        fun differs(a: GameCheck, b: GameCheck) = a.differs(b).let { it.game to it.bios }
+        assertEquals(true to false, differs(GameCheck("3926"), GameCheck("3927")))
+        assertEquals(false to false, differs(GameCheck("3926"), GameCheck()))
+        assertEquals(false to false, differs(GameCheck("3926"), GameCheck("39")))
+        assertEquals(false to true, differs(GameCheck(bios = "1f--a0"), GameCheck(bios = "1f22a1")))
+        assertEquals(false to false, differs(GameCheck(bios = "1f--a0"), GameCheck(bios = "1f22--")))   // a region only one side has
+        assertEquals(false to false, differs(GameCheck(bios = "1f--a0"), GameCheck(bios = "xx--yy")))
     }
 
     @Test fun a_sega_side_adds_its_controller_type_last_and_drops_it_first() {
@@ -83,10 +104,10 @@ class WizardLinesTest {
         assertEquals("core=$tight,tag=MD,auto=1,pad=6", Caps.of(tight, "MD", auto = true, names = true, pad = "6"))
         val long = "x".repeat(41)
         assertEquals("core=$long,tag=MD,auto=1", Caps.of(long, "MD", auto = true, pad = "6"))   // 62 fit, 68 would not: pad dropped
-        assertEquals("6", HelloCodec.parse("HELLO 2 $kart host 2 caps=core=picodrive,tag=MD,pad=6")!!.pad)
-        assertEquals("auto", HelloCodec.parse("HELLO 2 $kart client caps=core=picodrive,tag=MD,pad=auto")!!.pad)
-        assertNull(HelloCodec.parse("HELLO 2 $kart host 2 caps=core=picodrive,tag=MD,pad=9")!!.pad)
-        assertNull(HelloCodec.parse("HELLO 2 $kart host 2 caps=core=picodrive,tag=MD")!!.pad)
+        assertEquals("6", HelloCodec.parse("HELLO 3 $kart host 2 caps=core=picodrive,tag=MD,pad=6")!!.pad)
+        assertEquals("auto", HelloCodec.parse("HELLO 3 $kart client caps=core=picodrive,tag=MD,pad=auto")!!.pad)
+        assertNull(HelloCodec.parse("HELLO 3 $kart host 2 caps=core=picodrive,tag=MD,pad=9")!!.pad)
+        assertNull(HelloCodec.parse("HELLO 3 $kart host 2 caps=core=picodrive,tag=MD")!!.pad)
     }
 
     @Test fun a_joiner_on_auto_adds_auto_1_when_it_fits() {
@@ -95,47 +116,47 @@ class WizardLinesTest {
         val long = "x".repeat(48)
         assertEquals("core=$long,tag=SFC", Caps.of(long, "SFC", auto = true))   // 61 chars fit, 68 would not: auto dropped
         assertEquals("", Caps.of("snes9x", "My Tag", auto = true))
-        val h = HelloCodec.parse("HELLO 2 $kart client caps=core=gpsp,tag=GBA,auto=1")!!
+        val h = HelloCodec.parse("HELLO 3 $kart client caps=core=gpsp,tag=GBA,auto=1")!!
         assertTrue(h.auto)
         assertEquals("gpsp", h.core)
         assertEquals("GBA", h.tag)
-        assertFalse(HelloCodec.parse("HELLO 2 $kart client caps=core=gpsp,tag=GBA")!!.auto)
-        assertFalse(HelloCodec.parse("HELLO 2 $kart client caps=core=gpsp,tag=GBA,auto=0")!!.auto)
-        assertFalse(HelloCodec.parse("HELLO 2 $kart client")!!.auto)
+        assertFalse(HelloCodec.parse("HELLO 3 $kart client caps=core=gpsp,tag=GBA")!!.auto)
+        assertFalse(HelloCodec.parse("HELLO 3 $kart client caps=core=gpsp,tag=GBA,auto=0")!!.auto)
+        assertFalse(HelloCodec.parse("HELLO 3 $kart client")!!.auto)
     }
 
     @Test fun hello_lines_parse_like_the_handheld() {
-        assertEquals(Hello(2, "Super Mario Kart (USA)", "client"), HelloCodec.parse("HELLO 2 $kart client"))
-        assertEquals(Hello(2, "Super Mario Kart (USA)", "client", caps = "core=snes9x,tag=SFC"), HelloCodec.parse("HELLO 2 $kart client caps=core=snes9x,tag=SFC"))
-        assertEquals(Hello(2, "Super Mario Kart (USA)", "host", player = 2), HelloCodec.parse("HELLO 2 $kart host 2"))
-        val any = HelloCodec.parse("HELLO 2 g client any caps=core=picodrive,tag=MD")!!
+        assertEquals(Hello(3, "Super Mario Kart (USA)", "client"), HelloCodec.parse("HELLO 3 $kart client"))
+        assertEquals(Hello(3, "Super Mario Kart (USA)", "client", caps = "core=snes9x,tag=SFC"), HelloCodec.parse("HELLO 3 $kart client caps=core=snes9x,tag=SFC"))
+        assertEquals(Hello(3, "Super Mario Kart (USA)", "host", player = 2), HelloCodec.parse("HELLO 3 $kart host 2"))
+        val any = HelloCodec.parse("HELLO 3 g client any caps=core=picodrive,tag=MD")!!
         assertTrue(any.any)
         assertEquals("picodrive", any.core)
         assertEquals("MD", any.tag)
-        assertEquals(2, HelloCodec.parse("HELLO 2 g host")!!.player)                 // missing: 2
-        assertEquals(2, HelloCodec.parse("HELLO 2 g host 0")!!.player)               // 0: 2
-        assertEquals(3, HelloCodec.parse("HELLO 2 g host 3")!!.player)
-        assertEquals(2, HelloCodec.parse("HELLO 2 g host - caps=core=x")!!.player)   // a "-" player field reads as missing: 2
-        assertEquals("core=x", HelloCodec.parse("HELLO 2 g host - caps=core=x")!!.caps)
+        assertEquals(2, HelloCodec.parse("HELLO 3 g host")!!.player)                 // missing: 2
+        assertEquals(2, HelloCodec.parse("HELLO 3 g host 0")!!.player)               // 0: 2
+        assertEquals(3, HelloCodec.parse("HELLO 3 g host 3")!!.player)
+        assertEquals(2, HelloCodec.parse("HELLO 3 g host - caps=core=x")!!.player)   // a "-" player field reads as missing: 2
+        assertEquals("core=x", HelloCodec.parse("HELLO 3 g host - caps=core=x")!!.caps)
         assertEquals(1, HelloCodec.parse("HELLO 1 g client")!!.version)
-        assertEquals(Hello(2, "g", "client"), HelloCodec.parse("HELLO 2 g client\r"))
-        for (bad in listOf("HELLO 2 g", "GOODBYE 2 g client", "HELLO x g client", "")) assertNull(HelloCodec.parse(bad), bad)
+        assertEquals(Hello(3, "g", "client"), HelloCodec.parse("HELLO 3 g client\r"))
+        for (bad in listOf("HELLO 3 g", "GOODBYE 3 g client", "HELLO x g client", "")) assertNull(HelloCodec.parse(bad), bad)
     }
 
     @Test fun hello_lines_format_like_the_handheld() {
-        assertEquals("HELLO 2 $kart client caps=core=snes9x,tag=SFC", HelloCodec.format(Hello.client("Super Mario Kart (USA)", false, "core=snes9x,tag=SFC")))
-        assertEquals("HELLO 2 g client any caps=core=snes9x,tag=SFC", HelloCodec.format(Hello.client("g", true, "core=snes9x,tag=SFC")))
-        assertEquals("HELLO 2 g client", HelloCodec.format(Hello.client("g", false, "")))
-        assertEquals("HELLO 2 g host 2 caps=core=picodrive,tag=MD", HelloCodec.format(Hello.host("g", 2, "core=picodrive,tag=MD")))
-        assertEquals("HELLO 2 g host 2", HelloCodec.format(Hello.host("g", 2, "bad token")))
+        assertEquals("HELLO 3 $kart client caps=core=snes9x,tag=SFC", HelloCodec.format(Hello.client("Super Mario Kart (USA)", false, "core=snes9x,tag=SFC")))
+        assertEquals("HELLO 3 g client any caps=core=snes9x,tag=SFC", HelloCodec.format(Hello.client("g", true, "core=snes9x,tag=SFC")))
+        assertEquals("HELLO 3 g client", HelloCodec.format(Hello.client("g", false, "")))
+        assertEquals("HELLO 3 g host 2 caps=core=picodrive,tag=MD", HelloCodec.format(Hello.host("g", 2, "core=picodrive,tag=MD")))
+        assertEquals("HELLO 3 g host 2", HelloCodec.format(Hello.host("g", 2, "bad token")))
     }
 
     @Test fun gates_run_version_game_role_in_order() {
         val h = HelloCodec.parse("HELLO 1 Other host 2")!!
         assertEquals(RejectReason.VERSION, HelloCodec.mismatch(h, "Super Mario Kart", Hello.CLIENT, any = false))
-        assertEquals(RejectReason.GAME, HelloCodec.mismatch(h.copy(version = 2), "Super Mario Kart", Hello.CLIENT, any = false))
-        assertEquals(RejectReason.ROLE, HelloCodec.mismatch(h.copy(version = 2), "Super Mario Kart", Hello.CLIENT, any = true))
-        assertNull(HelloCodec.mismatch(h.copy(version = 2, game = "super mario kart"), "Super Mario Kart (USA)", Hello.HOST, any = false))
+        assertEquals(RejectReason.GAME, HelloCodec.mismatch(h.copy(version = 3), "Super Mario Kart", Hello.CLIENT, any = false))
+        assertEquals(RejectReason.ROLE, HelloCodec.mismatch(h.copy(version = 3), "Super Mario Kart", Hello.CLIENT, any = true))
+        assertNull(HelloCodec.mismatch(h.copy(version = 3, game = "super mario kart"), "Super Mario Kart (USA)", Hello.HOST, any = false))
     }
 
     @Test fun core_reasons_fit_31_chars() {
@@ -167,7 +188,7 @@ class WizardLinesTest {
         assertEquals(Reject(RejectReason.LINK, "mgba", wl = "poke", peerWl = "poke"), Reject.parse("REJECT link-mgba.poke.poke"))
         for (bad in listOf("link-gpsp.rfu", "link-gpsp.rfu.none", "link-.rfu.poke", "link-gpsp.rfu.poke.x", "link-"))
             assertEquals(Reject(RejectReason.OTHER), Reject.parse("REJECT $bad"), bad)
-        assertNull(Reject.parse("HELLO 2 g host 2"))
+        assertNull(Reject.parse("HELLO 3 g host 2"))
         // %31s: a longer token is cut at 31 chars before it is read
         assertEquals(Reject(RejectReason.CORE, "abcdefghijklmnopqrstuvwxyz", null), Reject.parse("REJECT core-abcdefghijklmnopqrstuvwxyz0123"))
     }

@@ -4,7 +4,7 @@ import com.nxredux.mobile.storage.Bytes
 
 /**
  * NX Redux netplay wire format, byte-compatible with the handheld (nx-redux network_common.c,
- * wizard_net.c): ports, discovery packet, name escaping and normalisation. The control lines are in `wizard/`. Pure.
+ * wizard_net_host.c, wizard_net_client.c): ports, discovery packet, name escaping and normalisation. The control lines are in `wizard/`. Pure.
  */
 object NetplayWire {
     const val CONTROL_PORT = 55440
@@ -15,11 +15,16 @@ object NetplayWire {
     const val GBALINK_PORT = 55437
 
     const val MAGIC = 0x4E58575A
-    const val VERSION = 2
+    /** The exchange's version, in every HELLO. Another one is refused: both devices update together. */
+    const val VERSION = 3
+    /** The discovery packet's: kept at 2, so a player on an older build still sees the host and is told to update. */
+    const val DISCOVERY_VERSION = 2
     const val LINK_MODE = "wizard"
     const val PACKET_SIZE = 110
     const val ESC = '\u001f'
     private const val NAME_FIELD = 64
+    /** A name this long (in bytes) may have been cut to fit: at 63, or up to 3 earlier on a character boundary. */
+    private const val CUT_NAME_MIN = 60
     private const val MODE_FIELD = 32
 
     fun escape(s: String): String = s.replace(' ', ESC)
@@ -43,13 +48,25 @@ object NetplayWire {
         return out.toString()
     }
 
+    /** wiz_names_equivalent: the same name as it is (a title without Latin letters normalises to nothing), or once normalised. */
     fun equivalent(a: String, b: String): Boolean {
+        if (a.isNotEmpty() && a == b) return true
         val na = normalize(a)
         return na.isNotEmpty() && na == normalize(b)
     }
 
+    /**
+     * [equivalent] for a name from a discovery packet, whose field cuts a long one: then its start is enough. The handheld
+     * cuts at a byte, which may leave part of a character at the end (decoded as U+FFFD).
+     */
+    fun equivalentToHeard(heard: String, own: String): Boolean {
+        if (equivalent(heard, own)) return true
+        val whole = heard.trimEnd('\uFFFD')
+        return whole.encodeToByteArray().size >= CUT_NAME_MIN && own.startsWith(whole)
+    }
+
     /** NET_DiscoveryPacket: magic, version, crc 0, port, game_name[64], link_mode[32]; big-endian, NUL-padded. */
-    fun encodeDiscovery(game: String, port: Int = CONTROL_PORT, version: Int = VERSION): ByteArray {
+    fun encodeDiscovery(game: String, port: Int = CONTROL_PORT, version: Int = DISCOVERY_VERSION): ByteArray {
         val b = ByteArray(PACKET_SIZE)
         putInt(b, 0, MAGIC); putInt(b, 4, version); putInt(b, 8, 0)
         b[12] = (port shr 8).toByte(); b[13] = port.toByte()

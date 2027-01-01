@@ -1,10 +1,13 @@
 package com.nxredux.mobile.netplay.wizard
 
+import com.nxredux.mobile.netplay.FilesDiffer
+import com.nxredux.mobile.netplay.GameCheck
 import com.nxredux.mobile.netplay.NetplayChannel
 import com.nxredux.mobile.netplay.NetplayIoException
 import com.nxredux.mobile.netplay.PipeChannel
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -24,7 +27,7 @@ class WizardTest {
     /** A raw handheld-style host: reads the client's HELLO, then offers [names] by name. */
     private suspend fun offerSaves(h: PipeChannel, vararg names: String) {
         h.readLine(1000)
-        h.writeLine("HELLO 2 $kartEsc host 2")
+        h.writeLine("HELLO 3 $kartEsc host 2"); assertEquals("JOIN", h.readLine(1000))
         h.writeLine("SYNC-READY ${names.size}")
         names.forEach { h.writeLine("FILE $it") }
     }
@@ -37,8 +40,8 @@ class WizardTest {
         val (h, c) = PipeChannel.pair()
         val hostGb = HostOffer("Pokemon Red (USA)", "GB", "gambatte", pick = null, usb = false)
         val hostJob = async { Wizard.host(h, hostGb, saves = { error("a link session copies no saves") }) }
-        c.writeLine("HELLO 2 $redEsc client caps=core=gambatte,tag=GB")
-        assertEquals("HELLO 2 $redEsc host 2 caps=core=gambatte,tag=GB", c.readLine(1000))
+        c.writeLine("HELLO 3 $redEsc client caps=core=gambatte,tag=GB"); c.writeLine("JOIN")
+        assertEquals("HELLO 3 $redEsc host 2 caps=core=gambatte,tag=GB", c.readLine(1000))
         assertEquals("START 2", c.readLine(1000))   // no SYNC-READY
         c.writeLine("START")
         assertEquals(HostOutcome.Started("gambatte", "10.0.0.2", emptySaves = false), hostJob.await())
@@ -71,8 +74,8 @@ class WizardTest {
     @Test fun a_handheld_client_with_four_fields_and_no_caps_starts() = runTest {
         val (h, c) = PipeChannel.pair()
         val hostJob = async { Wizard.host(h, hostSfc, saves = { FakeHostSaves() }) }
-        c.writeLine("HELLO 2 $kartEsc client")
-        assertEquals("HELLO 2 $kartEsc host 2 caps=core=snes9x,tag=SFC", c.readLine(1000))
+        c.writeLine("HELLO 3 $kartEsc client"); c.writeLine("JOIN")
+        assertEquals("HELLO 3 $kartEsc host 2 caps=core=snes9x,tag=SFC", c.readLine(1000))
         assertEquals("START 2", c.readLine(1000))
         c.writeLine("START")
         assertEquals(HostOutcome.Started("snes9x", "10.0.0.2", emptySaves = false), hostJob.await())
@@ -82,8 +85,8 @@ class WizardTest {
         val (h, c) = PipeChannel.pair()
         val sink = FakeSaveSink()
         val clientJob = async { Wizard.client(c, joinSfc, sink) }
-        assertEquals("HELLO 2 super${esc}mario${esc}kart client caps=core=snes9x,tag=SFC,auto=1", h.readLine(1000))
-        h.writeLine("HELLO 2 $kartEsc host 2")
+        assertEquals("HELLO 3 super${esc}mario${esc}kart client caps=core=snes9x,tag=SFC,auto=1", h.readLine(1000))
+        h.writeLine("HELLO 3 $kartEsc host 2"); assertEquals("JOIN", h.readLine(1000))
         h.writeLine("SYNC-READY 1")
         h.writeLine("FILE nxsave.srm")
         assertEquals("SYNC-DONE", h.readLine(1000))
@@ -134,7 +137,7 @@ class WizardTest {
         val (h, c) = PipeChannel.pair()
         val served = FakeHostSaves(files = listOf("nxsave.srm"), canServe = false)
         val hostJob = async { Wizard.host(h, hostSfc, saves = { served }) }
-        c.writeLine("HELLO 2 $kartEsc client")
+        c.writeLine("HELLO 3 $kartEsc client"); c.writeLine("JOIN")
         c.readLine(1000)
         assertEquals("START 2", c.readLine(1000))
         c.writeLine("START")
@@ -185,7 +188,7 @@ class WizardTest {
         val (h, c) = PipeChannel.pair()
         val served = FakeHostSaves(files = listOf("nxsave.srm"))
         val hostJob = async { Wizard.host(h, hostSfc, saves = { served }) }
-        c.writeLine("HELLO 2 $kartEsc client")
+        c.writeLine("HELLO 3 $kartEsc client"); c.writeLine("JOIN")
         c.readLine(1000)
         assertEquals("SYNC-READY 1", c.readLine(1000))
         assertEquals("FILE nxsave.srm", c.readLine(1000))
@@ -258,7 +261,7 @@ class WizardTest {
     @Test fun more_than_32_files_is_sync_fail() = runTest {
         val (h, c) = PipeChannel.pair()
         val job = async { Wizard.client(c, joinSfc, FakeSaveSink()) }
-        h.readLine(1000); h.writeLine("HELLO 2 $kartEsc host 2"); h.writeLine("SYNC-READY 33")
+        h.readLine(1000); h.writeLine("HELLO 3 $kartEsc host 2"); assertEquals("JOIN", h.readLine(1000)); h.writeLine("SYNC-READY 33")
         assertEquals("SYNC-FAIL", h.readLine(1000))
         assertEquals(ClientOutcome.Refused("The host offered more saves\nthan expected."), job.await())
     }
@@ -267,7 +270,7 @@ class WizardTest {
         val (h, c) = PipeChannel.pair()
         val sink = FakeSaveSink()
         val job = async { Wizard.client(c, joinSfc, sink) }
-        h.readLine(1000); h.writeLine("HELLO 2 $kartEsc host 2"); h.writeLine("SYNC-READY many")
+        h.readLine(1000); h.writeLine("HELLO 3 $kartEsc host 2"); assertEquals("JOIN", h.readLine(1000)); h.writeLine("SYNC-READY many")
         assertEquals(ClientOutcome.Refused("Unexpected reply from the host."), job.await())
         assertFailsWith<NetplayIoException> { h.readLine(100) }
         assertFalse(sink.begun)
@@ -276,7 +279,7 @@ class WizardTest {
     @Test fun a_negative_sync_ready_count_is_sync_fail() = runTest {
         val (h, c) = PipeChannel.pair()
         val job = async { Wizard.client(c, joinSfc, FakeSaveSink()) }
-        h.readLine(1000); h.writeLine("HELLO 2 $kartEsc host 2"); h.writeLine("SYNC-READY -1")
+        h.readLine(1000); h.writeLine("HELLO 3 $kartEsc host 2"); assertEquals("JOIN", h.readLine(1000)); h.writeLine("SYNC-READY -1")
         assertEquals("SYNC-FAIL", h.readLine(1000))
         assertEquals(ClientOutcome.Refused("The host offered more saves\nthan expected."), job.await())
     }
@@ -284,7 +287,7 @@ class WizardTest {
     @Test fun a_line_that_is_not_file_is_unexpected() = runTest {
         val (h, c) = PipeChannel.pair()
         val job = async { Wizard.client(c, joinSfc, FakeSaveSink()) }
-        h.readLine(1000); h.writeLine("HELLO 2 $kartEsc host 2"); h.writeLine("SYNC-READY 1"); h.writeLine("START 2")
+        h.readLine(1000); h.writeLine("HELLO 3 $kartEsc host 2"); assertEquals("JOIN", h.readLine(1000)); h.writeLine("SYNC-READY 1"); h.writeLine("START 2")
         assertEquals("SYNC-FAIL", h.readLine(1000))
         assertEquals(ClientOutcome.Refused("Unexpected reply from the host."), job.await())
     }
@@ -292,7 +295,7 @@ class WizardTest {
     @Test fun a_silent_file_line_is_stopped_responding() = runTest {
         val (h, c) = PipeChannel.pair()
         val job = async { Wizard.client(c, joinSfc, FakeSaveSink()) }
-        h.readLine(1000); h.writeLine("HELLO 2 $kartEsc host 2"); h.writeLine("SYNC-READY 1")
+        h.readLine(1000); h.writeLine("HELLO 3 $kartEsc host 2"); assertEquals("JOIN", h.readLine(1000)); h.writeLine("SYNC-READY 1")
         assertEquals("SYNC-FAIL", h.readLine(10_000))
         assertEquals(ClientOutcome.Refused("The host stopped responding."), job.await())
     }
@@ -302,7 +305,7 @@ class WizardTest {
     @Test fun a_core_reject_on_auto_asks_for_one_retry_with_the_hosts_core() = runTest {
         val (h, c) = PipeChannel.pair()
         val job = async { Wizard.client(c, joinMd, FakeSaveSink()) }
-        assertEquals("HELLO 2 $sonicEsc client caps=core=picodrive,tag=MD,auto=1", h.readLine(1000))
+        assertEquals("HELLO 3 $sonicEsc client caps=core=picodrive,tag=MD,auto=1", h.readLine(1000))
         h.writeLine("REJECT core-genesis_plus_gx.GPGX")
         assertEquals(ClientOutcome.Retry("genesis_plus_gx"), job.await())
     }
@@ -343,7 +346,7 @@ class WizardTest {
         val (h, c) = PipeChannel.pair()
         val job = async { Wizard.client(c, joinMd, FakeSaveSink()) }
         h.readLine(1000)
-        h.writeLine("HELLO 2 $sonicEsc host 2 caps=core=genesis_plus_gx,tag=GPGX")
+        h.writeLine("HELLO 3 $sonicEsc host 2 caps=core=genesis_plus_gx,tag=GPGX"); assertEquals("JOIN", h.readLine(1000))
         h.writeLine("START 2")
         assertEquals("START", h.readLine(1000))
         assertEquals(ClientOutcome.Started("genesis_plus_gx", 2), job.await())
@@ -353,7 +356,7 @@ class WizardTest {
         val (h, c) = PipeChannel.pair()
         val job = async { Wizard.client(c, joinMd.copy(pick = "picodrive"), FakeSaveSink()) }
         h.readLine(1000)
-        h.writeLine("HELLO 2 $sonicEsc host 2 caps=core=genesis_plus_gx,tag=GPGX")
+        h.writeLine("HELLO 3 $sonicEsc host 2 caps=core=genesis_plus_gx,tag=GPGX")
         assertEquals(ClientOutcome.Refused("The host is using Genesis Plus GX.\nSet Emulator to Genesis Plus GX."), job.await())
         assertFailsWith<NetplayIoException> { h.readLine(100) }
     }
@@ -362,7 +365,7 @@ class WizardTest {
         val (h, c) = PipeChannel.pair()
         val job = async { Wizard.client(c, joinSfc, FakeSaveSink()) }
         h.readLine(1000)
-        h.writeLine("HELLO 2 Other host 2")
+        h.writeLine("HELLO 3 Other host 2")
         assertEquals(ClientOutcome.Refused("The host is running a\ndifferent game."), job.await())
     }
 
@@ -379,8 +382,8 @@ class WizardTest {
     @Test fun the_joiner_sends_its_pad_and_the_host_answers_with_its_own() = runTest {
         val (h, c) = PipeChannel.pair()
         val hostJob = async { Wizard.host(h, hostMd.copy(pad = "auto"), saves = { FakeHostSaves() }) }
-        c.writeLine("HELLO 2 $sonicEsc client caps=core=picodrive,tag=MD,auto=1,pad=6")
-        assertEquals("HELLO 2 $sonicEsc host 2 caps=core=picodrive,tag=MD,pad=auto", c.readLine(1000))
+        c.writeLine("HELLO 3 $sonicEsc client caps=core=picodrive,tag=MD,auto=1,pad=6"); c.writeLine("JOIN")
+        assertEquals("HELLO 3 $sonicEsc host 2 caps=core=picodrive,tag=MD,pad=auto", c.readLine(1000))
         assertEquals("START 2", c.readLine(1000))
         c.writeLine("START")
         assertEquals(HostOutcome.Started("picodrive", "10.0.0.2", emptySaves = false, pad = "auto"), hostJob.await())
@@ -390,8 +393,8 @@ class WizardTest {
         val (h, c) = PipeChannel.pair()
         val pads = mapOf("picodrive" to "6", "genesis_plus_gx" to "3")
         val hostJob = async { Wizard.host(h, hostMd, saves = { FakeHostSaves() }, padFor = { pads[it] }) }
-        c.writeLine("HELLO 2 $sonicEsc client caps=core=genesis_plus_gx,tag=GPGX,pad=auto")   // an Auto host adopts this core
-        assertEquals("HELLO 2 $sonicEsc host 2 caps=core=genesis_plus_gx,tag=MD,pad=3", c.readLine(1000))
+        c.writeLine("HELLO 3 $sonicEsc client caps=core=genesis_plus_gx,tag=GPGX,pad=auto"); c.writeLine("JOIN")   // an Auto host adopts this core
+        assertEquals("HELLO 3 $sonicEsc host 2 caps=core=genesis_plus_gx,tag=MD,pad=3", c.readLine(1000))
         assertEquals("START 2", c.readLine(1000))
         c.writeLine("START")
         assertEquals(HostOutcome.Started("genesis_plus_gx", "10.0.0.2", emptySaves = false, pad = "3"), hostJob.await())
@@ -400,8 +403,8 @@ class WizardTest {
     @Test fun a_joiner_without_pad_gets_no_pad_from_the_host_and_both_keep_the_old_one() = runTest {
         val (h, c) = PipeChannel.pair()
         val hostJob = async { Wizard.host(h, hostMd.copy(pad = "6"), saves = { FakeHostSaves() }) }
-        c.writeLine("HELLO 2 $sonicEsc client caps=core=picodrive,tag=MD")   // a handheld, or an older phone
-        assertEquals("HELLO 2 $sonicEsc host 2 caps=core=picodrive,tag=MD", c.readLine(1000))
+        c.writeLine("HELLO 3 $sonicEsc client caps=core=picodrive,tag=MD"); c.writeLine("JOIN")   // a handheld
+        assertEquals("HELLO 3 $sonicEsc host 2 caps=core=picodrive,tag=MD", c.readLine(1000))
         assertEquals("START 2", c.readLine(1000))
         c.writeLine("START")
         assertEquals(HostOutcome.Started("picodrive", "10.0.0.2", emptySaves = false), hostJob.await())
@@ -410,8 +413,8 @@ class WizardTest {
     @Test fun a_host_without_pad_leaves_the_joiner_on_the_old_pad() = runTest {
         val (h, c) = PipeChannel.pair()
         val job = async { Wizard.client(c, joinMd.copy(pad = "6"), FakeSaveSink()) }
-        assertEquals("HELLO 2 $sonicEsc client caps=core=picodrive,tag=MD,auto=1,pad=6", h.readLine(1000))
-        h.writeLine("HELLO 2 $sonicEsc host 2 caps=core=picodrive,tag=MD")
+        assertEquals("HELLO 3 $sonicEsc client caps=core=picodrive,tag=MD,auto=1,pad=6", h.readLine(1000))
+        h.writeLine("HELLO 3 $sonicEsc host 2 caps=core=picodrive,tag=MD"); assertEquals("JOIN", h.readLine(1000))
         h.writeLine("START 2")
         assertEquals("START", h.readLine(1000))
         assertEquals(ClientOutcome.Started("picodrive", 2), job.await())
@@ -421,7 +424,7 @@ class WizardTest {
         val (h, c) = PipeChannel.pair()
         val job = async { Wizard.client(c, joinMd, FakeSaveSink()) }
         h.readLine(1000)
-        h.writeLine("HELLO 2 $sonicEsc host 2 caps=core=picodrive,tag=MD,pad=6")
+        h.writeLine("HELLO 3 $sonicEsc host 2 caps=core=picodrive,tag=MD,pad=6"); assertEquals("JOIN", h.readLine(1000))
         h.writeLine("START 2")
         assertEquals("START", h.readLine(1000))
         assertEquals(ClientOutcome.Started("picodrive", 2), job.await())
@@ -431,7 +434,7 @@ class WizardTest {
         val (h, c) = PipeChannel.pair()
         val job = async { Wizard.client(c, joinMd.copy(pad = "auto"), FakeSaveSink()) }
         h.readLine(1000)
-        h.writeLine("HELLO 2 $sonicEsc host 2 caps=core=picodrive,tag=MD,pad=9")
+        h.writeLine("HELLO 3 $sonicEsc host 2 caps=core=picodrive,tag=MD,pad=9"); assertEquals("JOIN", h.readLine(1000))
         h.writeLine("START 2")
         assertEquals("START", h.readLine(1000))
         assertEquals(ClientOutcome.Started("picodrive", 2), job.await())
@@ -442,8 +445,8 @@ class WizardTest {
     @Test fun an_auto_host_adopts_the_joiners_core() = runTest {
         val (h, c) = PipeChannel.pair()
         val hostJob = async { Wizard.host(h, hostMd, saves = { FakeHostSaves() }) }
-        c.writeLine("HELLO 2 $sonicEsc client caps=core=genesis_plus_gx,tag=GPGX")
-        assertEquals("HELLO 2 $sonicEsc host 2 caps=core=genesis_plus_gx,tag=MD", c.readLine(1000))
+        c.writeLine("HELLO 3 $sonicEsc client caps=core=genesis_plus_gx,tag=GPGX"); c.writeLine("JOIN")
+        assertEquals("HELLO 3 $sonicEsc host 2 caps=core=genesis_plus_gx,tag=MD", c.readLine(1000))
         assertEquals("START 2", c.readLine(1000))
         c.writeLine("START")
         assertEquals(HostOutcome.Started("genesis_plus_gx", "10.0.0.2", emptySaves = false), hostJob.await())
@@ -452,7 +455,7 @@ class WizardTest {
     @Test fun a_pinned_host_turns_another_core_away_naming_its_own() = runTest {
         val (h, c) = PipeChannel.pair()
         val hostJob = async { Wizard.host(h, hostMd.copy(pick = "picodrive"), saves = { FakeHostSaves() }) }
-        c.writeLine("HELLO 2 $sonicEsc client caps=core=genesis_plus_gx,tag=GPGX")
+        c.writeLine("HELLO 3 $sonicEsc client caps=core=genesis_plus_gx,tag=GPGX"); c.writeLine("JOIN")
         assertEquals("REJECT core-picodrive.MD", c.readLine(1000))
         assertEquals(HostOutcome.Turned("core", "genesis_plus_gx"), hostJob.await())
     }
@@ -464,8 +467,8 @@ class WizardTest {
     @Test fun an_auto_host_keeps_its_core_for_a_phone_joiner_on_auto() = runTest {
         val (h, c) = PipeChannel.pair()
         val hostJob = async { Wizard.host(h, hostGbaUsb, saves = { error("a link session copies no saves") }) }
-        c.writeLine("HELLO 2 $rubyEsc client caps=core=mgba,tag=MGBA,auto=1")
-        assertEquals("HELLO 2 $rubyEsc host 2 caps=core=gpsp,tag=GBA", c.readLine(1000))   // its own core, never auto
+        c.writeLine("HELLO 3 $rubyEsc client caps=core=mgba,tag=MGBA,auto=1"); c.writeLine("JOIN")
+        assertEquals("HELLO 3 $rubyEsc host 2 caps=core=gpsp,tag=GBA", c.readLine(1000))   // its own core, never auto
         assertEquals("START 2", c.readLine(1000))
         c.writeLine("START")
         assertEquals(HostOutcome.Started("gpsp", "10.0.0.2", emptySaves = false), hostJob.await())
@@ -474,8 +477,8 @@ class WizardTest {
     @Test fun an_auto_host_adopts_a_handheld_joiners_core() = runTest {
         val (h, c) = PipeChannel.pair()
         val hostJob = async { Wizard.host(h, hostGbaUsb, saves = { error("a link session copies no saves") }) }
-        c.writeLine("HELLO 2 $rubyEsc client caps=core=mgba,tag=MGBA")
-        assertEquals("HELLO 2 $rubyEsc host 2 caps=core=mgba,tag=GBA", c.readLine(1000))
+        c.writeLine("HELLO 3 $rubyEsc client caps=core=mgba,tag=MGBA"); c.writeLine("JOIN")
+        assertEquals("HELLO 3 $rubyEsc host 2 caps=core=mgba,tag=GBA", c.readLine(1000))
         assertEquals("START 2", c.readLine(1000))
         c.writeLine("START")
         assertEquals(HostOutcome.Started("mgba", "10.0.0.2", emptySaves = false), hostJob.await())
@@ -493,8 +496,8 @@ class WizardTest {
     @Test fun a_pinned_host_links_a_handheld_on_the_other_core_with_the_same_wifi_mode() = runTest {
         val (h, c) = PipeChannel.pair()
         val hostJob = async { Wizard.host(h, hostGbaWifi, saves = { error("a link session copies no saves") }) }
-        c.writeLine("HELLO 2 $rubyEsc client caps=core=mgba,tag=MGBA,wl=rfu")
-        assertEquals("HELLO 2 $rubyEsc host 2 caps=core=gpsp,tag=GBA,wl=rfu", c.readLine(1000))
+        c.writeLine("HELLO 3 $rubyEsc client caps=core=mgba,tag=MGBA,wl=rfu"); c.writeLine("JOIN")
+        assertEquals("HELLO 3 $rubyEsc host 2 caps=core=gpsp,tag=GBA,wl=rfu", c.readLine(1000))
         assertEquals("START 2", c.readLine(1000))
         c.writeLine("START")
         assertEquals(HostOutcome.Started("gpsp", "10.0.0.2", emptySaves = false, mixed = true, peerWl = "rfu"), hostJob.await())
@@ -503,7 +506,7 @@ class WizardTest {
     @Test fun a_pinned_host_turns_away_the_other_core_in_another_wifi_mode_naming_the_modes() = runTest {
         val (h, c) = PipeChannel.pair()
         val hostJob = async { Wizard.host(h, hostGbaWifi, saves = { error("a link session copies no saves") }) }
-        c.writeLine("HELLO 2 $rubyEsc client caps=core=mgba,tag=MGBA,wl=poke")
+        c.writeLine("HELLO 3 $rubyEsc client caps=core=mgba,tag=MGBA,wl=poke"); c.writeLine("JOIN")
         assertEquals("REJECT link-gpsp.rfu.poke", c.readLine(1000))
         assertEquals(HostOutcome.Turned("link", "mgba", ownWl = "rfu", joinerWl = "poke"), hostJob.await())
     }
@@ -511,7 +514,7 @@ class WizardTest {
     @Test fun a_pinned_host_on_the_cable_turns_away_the_other_core_in_a_wifi_only_mode() = runTest {
         val (h, c) = PipeChannel.pair()
         val hostJob = async { Wizard.host(h, hostGbaWifi.copy(usb = true, wl = "poke"), saves = { error("a link session copies no saves") }) }
-        c.writeLine("HELLO 2 $rubyEsc client caps=core=mgba,tag=MGBA,wl=poke")
+        c.writeLine("HELLO 3 $rubyEsc client caps=core=mgba,tag=MGBA,wl=poke"); c.writeLine("JOIN")
         assertEquals("REJECT link-gpsp.poke.poke", c.readLine(1000))
         assertEquals(HostOutcome.Turned("link", "mgba", ownWl = "poke", joinerWl = "poke"), hostJob.await())
     }
@@ -550,7 +553,7 @@ class WizardTest {
         val (h, c) = PipeChannel.pair()
         val job = async { Wizard.client(c, joinMgba, FakeSaveSink()) }
         h.readLine(1000)
-        h.writeLine("HELLO 2 $rubyEsc host 2 caps=core=gpsp,tag=GBA,wl=aw2")
+        h.writeLine("HELLO 3 $rubyEsc host 2 caps=core=gpsp,tag=GBA,wl=aw2")
         assertEquals(
             ClientOutcome.Refused("The other player's game links\nwith the Advance Wars 2 cable,\nthis one with the Wireless Adapter.\n\nSet Emulator to gpSP."),
             job.await(),
@@ -561,7 +564,7 @@ class WizardTest {
         for (caps in listOf("core=mgba,tag=MGBA,wl=none", "core=mgba,tag=MGBA")) {
             val (h, c) = PipeChannel.pair()
             val hostJob = async { Wizard.host(h, hostGbaWifi, saves = { error("a link session copies no saves") }) }
-            c.writeLine("HELLO 2 $rubyEsc client caps=$caps")
+            c.writeLine("HELLO 3 $rubyEsc client caps=$caps"); c.writeLine("JOIN")
             assertEquals("REJECT core-gpsp.GBA", c.readLine(1000), caps)
             assertEquals(HostOutcome.Turned("core", "mgba"), hostJob.await(), caps)
         }
@@ -574,14 +577,14 @@ class WizardTest {
         for ((hello, core) in listOf("" to null, " caps=core=mgba,tag=MGBA" to "mgba", " caps=core=gpsp,tag=GBA" to "gpsp")) {
             val (h, c) = PipeChannel.pair()
             val hostJob = async { Wizard.host(h, hostMgbaWifi, saves = { error("a link session copies no saves") }) }
-            c.writeLine("HELLO 2 $rubyEsc client$hello")
+            c.writeLine("HELLO 3 $rubyEsc client$hello"); c.writeLine("JOIN")
             assertEquals("REJECT core-mgba.MGBA", c.readLine(1000), hello)
             assertEquals(HostOutcome.Turned("core", core, noWifiModes = true), hostJob.await(), hello)
         }
         // Over the cable the real cable is right.
         val (h, c) = PipeChannel.pair()
         val hostJob = async { Wizard.host(h, hostMgbaWifi.copy(usb = true), saves = { error("a link session copies no saves") }) }
-        c.writeLine("HELLO 2 $rubyEsc client caps=core=mgba,tag=MGBA")
+        c.writeLine("HELLO 3 $rubyEsc client caps=core=mgba,tag=MGBA"); c.writeLine("JOIN")
         c.readLine(1000); c.readLine(1000)
         c.writeLine("START")
         assertEquals(HostOutcome.Started("mgba", "10.0.0.2", emptySaves = false), hostJob.await())
@@ -591,7 +594,7 @@ class WizardTest {
         val (h, c) = PipeChannel.pair()
         val hostAuto = HostOffer("Pokemon Ruby (USA)", "GBA", "gpsp", pick = null, usb = false, wl = "rfu")
         val hostJob = async { Wizard.host(h, hostAuto, saves = { error("a link session copies no saves") }) }
-        c.writeLine("HELLO 2 $rubyEsc client caps=core=mgba,tag=MGBA")
+        c.writeLine("HELLO 3 $rubyEsc client caps=core=mgba,tag=MGBA"); c.writeLine("JOIN")
         assertEquals("REJECT core-gpsp.GBA", c.readLine(1000))
         assertEquals(HostOutcome.Turned("core", "mgba", noWifiModes = true), hostJob.await())
     }
@@ -599,7 +602,7 @@ class WizardTest {
     @Test fun a_gpsp_host_off_the_cable_still_takes_a_joiner_without_caps() = runTest {
         val (h, c) = PipeChannel.pair()
         val hostJob = async { Wizard.host(h, hostGbaWifi, saves = { error("a link session copies no saves") }) }
-        c.writeLine("HELLO 2 $rubyEsc client")
+        c.writeLine("HELLO 3 $rubyEsc client"); c.writeLine("JOIN")
         c.readLine(1000); c.readLine(1000)
         c.writeLine("START")
         assertEquals(HostOutcome.Started("gpsp", "10.0.0.2", emptySaves = false), hostJob.await())
@@ -611,7 +614,7 @@ class WizardTest {
             val (h, c) = PipeChannel.pair()
             val job = async { Wizard.client(c, joinMgba, FakeSaveSink()) }
             h.readLine(1000)
-            h.writeLine("HELLO 2 $rubyEsc host 2$caps")
+            h.writeLine("HELLO 3 $rubyEsc host 2$caps")
             assertEquals(ClientOutcome.Refused(com.nxredux.mobile.netplay.NetplayText.NO_WIFI_MODES), job.await(), caps)
         }
     }
@@ -619,7 +622,7 @@ class WizardTest {
     @Test fun a_same_core_session_is_not_mixed_and_knows_the_peers_mode() = runTest {
         val (h, c) = PipeChannel.pair()
         val hostJob = async { Wizard.host(h, hostGbaWifi, saves = { error("a link session copies no saves") }) }
-        c.writeLine("HELLO 2 $rubyEsc client caps=core=gpsp,tag=GBA,wl=poke")
+        c.writeLine("HELLO 3 $rubyEsc client caps=core=gpsp,tag=GBA,wl=poke"); c.writeLine("JOIN")
         c.readLine(1000)
         c.readLine(1000)
         c.writeLine("START")
@@ -632,8 +635,9 @@ class WizardTest {
             val (h, c) = PipeChannel.pair()
             val job = async { Wizard.client(c, joinMgba, FakeSaveSink()) }
             assertEquals("core=mgba,tag=MGBA,wl=rfu", HelloCodec.parse(h.readLine(1000))!!.caps)
-            h.writeLine("HELLO 2 $rubyEsc host 2 caps=core=gpsp,tag=GBA,wl=$hostWl")
+            h.writeLine("HELLO 3 $rubyEsc host 2 caps=core=gpsp,tag=GBA,wl=$hostWl")
             if (want) {
+                assertEquals("JOIN", h.readLine(1000))
                 h.writeLine("START 2")
                 assertEquals("START", h.readLine(1000))
                 assertEquals(ClientOutcome.Started("mgba", 2, mixed = true, peerWl = "rfu"), job.await())
@@ -666,7 +670,7 @@ class WizardTest {
         val (h, c) = PipeChannel.pair()
         val job = async { Wizard.client(c, joinGba, FakeSaveSink()) }
         assertEquals("core=gpsp,tag=GBA,wl=rfu,auto=1", HelloCodec.parse(h.readLine(1000))!!.caps)
-        h.writeLine("HELLO 2 $rubyEsc host 2 caps=core=mgba,tag=MGBA,wl=rfu")
+        h.writeLine("HELLO 3 $rubyEsc host 2 caps=core=mgba,tag=MGBA,wl=rfu"); assertEquals("JOIN", h.readLine(1000))
         h.writeLine("START 2")
         assertEquals("START", h.readLine(1000))
         val out = job.await()
@@ -679,7 +683,7 @@ class WizardTest {
         val (h2, c2) = PipeChannel.pair()
         val job2 = async { Wizard.client(c2, joinGba.copy(wl = "none"), FakeSaveSink()) }
         h2.readLine(1000)
-        h2.writeLine("HELLO 2 $rubyEsc host 2 caps=core=mgba,tag=MGBA,wl=none")
+        h2.writeLine("HELLO 3 $rubyEsc host 2 caps=core=mgba,tag=MGBA,wl=none"); assertEquals("JOIN", h2.readLine(1000))
         h2.writeLine("START 2")
         h2.readLine(1000)
         assertEquals(ClientOutcome.Started("mgba", 2, mixed = false, peerWl = "none"), job2.await())
@@ -689,15 +693,15 @@ class WizardTest {
         val hostAutoUsb = HostOffer("Pokemon Ruby (USA)", "GBA", "gpsp", pick = null, usb = true, wl = "rfu")
         val (h, c) = PipeChannel.pair()
         val hostJob = async { Wizard.host(h, hostAutoUsb, saves = { error("a link session copies no saves") }) }
-        c.writeLine("HELLO 2 $rubyEsc client caps=core=mgba,tag=MGBA,wl=rfu,auto=1")
-        assertEquals("HELLO 2 $rubyEsc host 2 caps=core=gpsp,tag=GBA,wl=rfu", c.readLine(1000))
+        c.writeLine("HELLO 3 $rubyEsc client caps=core=mgba,tag=MGBA,wl=rfu,auto=1"); c.writeLine("JOIN")
+        assertEquals("HELLO 3 $rubyEsc host 2 caps=core=gpsp,tag=GBA,wl=rfu", c.readLine(1000))
         assertEquals("START 2", c.readLine(1000))
         c.writeLine("START")
         assertEquals(HostOutcome.Started("gpsp", "10.0.0.2", emptySaves = false, mixed = true, peerWl = "rfu"), hostJob.await())
         // Over the cable a poke game is not a mixed pair: the same-core rules.
         val (h2, c2) = PipeChannel.pair()
         val hostJob2 = async { Wizard.host(h2, hostAutoUsb.copy(wl = "poke"), saves = { error("a link session copies no saves") }) }
-        c2.writeLine("HELLO 2 $rubyEsc client caps=core=mgba,tag=MGBA,wl=poke,auto=1")
+        c2.writeLine("HELLO 3 $rubyEsc client caps=core=mgba,tag=MGBA,wl=poke,auto=1"); c2.writeLine("JOIN")
         c2.readLine(1000); c2.readLine(1000)
         c2.writeLine("START")
         assertEquals(HostOutcome.Started("gpsp", "10.0.0.2", emptySaves = false, mixed = false, peerWl = "poke"), hostJob2.await())
@@ -722,7 +726,7 @@ class WizardTest {
     @Test fun a_host_turns_away_a_core_its_tag_does_not_offer() = runTest {
         val (h, c) = PipeChannel.pair()
         val hostJob = async { Wizard.host(h, hostSfc, saves = { FakeHostSaves() }) }
-        c.writeLine("HELLO 2 $kartEsc client caps=core=fbneo,tag=FBN")
+        c.writeLine("HELLO 3 $kartEsc client caps=core=fbneo,tag=FBN"); c.writeLine("JOIN")
         assertEquals("REJECT core-snes9x.SFC", c.readLine(1000))
         assertEquals(HostOutcome.Turned("core", "fbneo"), hostJob.await())
     }
@@ -730,8 +734,8 @@ class WizardTest {
     @Test fun host_gates_run_version_game_role_before_core() = runTest {
         val cases = listOf(
             "HELLO 1 $kartEsc client" to "REJECT version",
-            "HELLO 2 Other client caps=core=fbneo,tag=FBN" to "REJECT game",
-            "HELLO 2 $kartEsc host 2" to "REJECT role",
+            "HELLO 3 Other client caps=core=fbneo,tag=FBN" to "REJECT game",
+            "HELLO 3 $kartEsc host 2" to "REJECT role",
         )
         for ((line, reply) in cases) {
             val (h, c) = PipeChannel.pair()
@@ -745,8 +749,8 @@ class WizardTest {
     @Test fun any_skips_the_game_gate() = runTest {
         val (h, c) = PipeChannel.pair()
         val hostJob = async { Wizard.host(h, hostSfc, saves = { FakeHostSaves() }) }
-        c.writeLine("HELLO 2 Other client any")
-        assertEquals("HELLO 2 $kartEsc host 2 caps=core=snes9x,tag=SFC", c.readLine(1000))
+        c.writeLine("HELLO 3 Other client any"); c.writeLine("JOIN")
+        assertEquals("HELLO 3 $kartEsc host 2 caps=core=snes9x,tag=SFC", c.readLine(1000))
         assertEquals("START 2", c.readLine(1000))
         c.writeLine("START")
         assertEquals(HostOutcome.Started("snes9x", "10.0.0.2", emptySaves = false), hostJob.await())
@@ -769,7 +773,7 @@ class WizardTest {
         val token = line.split(' ')[2]
         assertEquals(255, token.length)
         assertEquals(long.take(255).replace(' ', '\u001f'), token)
-        assertEquals("HELLO 2 $token client any caps=core=snes9x,tag=SFC,auto=1", line)
+        assertEquals("HELLO 3 $token client any caps=core=snes9x,tag=SFC,auto=1", line)
         assertTrue(line.encodeToByteArray().size + 1 <= 511)
         h.writeLine("REJECT game")
         job.await()
@@ -779,9 +783,9 @@ class WizardTest {
         val long = "Long Game " + "x".repeat(290)
         val (h, c) = PipeChannel.pair()
         val hostJob = async { Wizard.host(h, hostSfc.copy(game = long), saves = { FakeHostSaves() }) }
-        c.writeLine("HELLO 2 ${long.replace(' ', '\u001f')} client")
+        c.writeLine("HELLO 3 ${long.replace(' ', '\u001f')} client"); c.writeLine("JOIN")
         val line = c.readLine(1000)
-        assertEquals("HELLO 2 ${long.take(255).replace(' ', '\u001f')} host 2 caps=core=snes9x,tag=SFC", line)
+        assertEquals("HELLO 3 ${long.take(255).replace(' ', '\u001f')} host 2 caps=core=snes9x,tag=SFC", line)
         assertTrue(line.length + 1 <= 511)
         assertEquals("START 2", c.readLine(1000))
         c.writeLine("START")
@@ -808,14 +812,14 @@ class WizardTest {
         val (h, c) = PipeChannel.pair()
         var waits = 0
         val job = async { Wizard.client(c, joinSfc, FakeSaveSink(), onWaiting = { assertEquals(2, it); waits++ }) }
-        h.readLine(1000); h.writeLine("HELLO 2 $kartEsc host 2")
+        h.readLine(1000); h.writeLine("HELLO 3 $kartEsc host 2"); assertEquals("JOIN", h.readLine(1000))
         assertEquals(ClientOutcome.Refused("The host did not answer.\n\nPlease try again."), job.await())
         assertEquals(Wizard.START_WAIT_TRIES, waits)
     }
 
     @Test fun a_closed_host_stops_the_wait_at_once() = runTest {
         var waits = 0
-        val ch = ScriptedChannel(listOf("HELLO 2 $kartEsc host 2"))
+        val ch = ScriptedChannel(listOf("HELLO 3 $kartEsc host 2"))
         assertEquals(ClientOutcome.Refused("The host did not answer.\n\nPlease try again."), Wizard.client(ch, joinSfc, FakeSaveSink(), onWaiting = { waits++ }))
         assertEquals(1, waits)
     }
@@ -823,8 +827,66 @@ class WizardTest {
     @Test fun a_reject_while_waiting_for_start_shows_its_reason() = runTest {
         val (h, c) = PipeChannel.pair()
         val job = async { Wizard.client(c, joinSfc, FakeSaveSink()) }
-        h.readLine(1000); h.writeLine("HELLO 2 $kartEsc host 2"); h.writeLine("REJECT sync")
+        h.readLine(1000); h.writeLine("HELLO 3 $kartEsc host 2"); assertEquals("JOIN", h.readLine(1000)); h.writeLine("REJECT sync")
         assertEquals(ClientOutcome.Refused("The host could not share\nits saves."), job.await())
+    }
+
+    // ---- JOIN and the question about different files ----
+
+    private val usa = GameCheck("aaaa")
+    private val europe = GameCheck("bbbb")
+
+    @Test fun different_game_files_are_asked_about_and_joined_on_yes() = runTest {
+        val (h, c) = PipeChannel.pair()
+        var told: FilesDiffer? = null
+        var asked: FilesDiffer? = null
+        val hostJob = async { Wizard.host(h, hostSfc, saves = { FakeHostSaves() }, checkFor = { usa }, onDiffer = { told = it }) }
+        assertEquals(ClientOutcome.Started("snes9x", 2), Wizard.client(c, joinSfc, FakeSaveSink(), checkFor = { europe }, ask = { asked = it; true }))
+        assertEquals(HostOutcome.Started("snes9x", "10.0.0.2", emptySaves = false), hostJob.await())
+        assertEquals(FilesDiffer(game = true, bios = false), asked)
+        assertEquals(asked, told)
+    }
+
+    @Test fun a_joiner_that_goes_back_sends_no_join() = runTest {
+        val (h, c) = PipeChannel.pair()
+        val job = async { Wizard.client(c, joinSfc, FakeSaveSink(), checkFor = { europe }, ask = { false }) }
+        h.readLine(1000)
+        h.writeLine("HELLO 3 $kartEsc host 2 caps=core=snes9x,tag=SFC,rc=aaaa")
+        assertEquals(ClientOutcome.Declined, job.await())
+        assertFailsWith<NetplayIoException> { h.readLine(100) }
+    }
+
+    @Test fun a_question_nobody_answers_ends_when_the_host_moves_on() = runTest {
+        val (h, c) = PipeChannel.pair()
+        val hostJob = async { Wizard.host(h, hostSfc, saves = { error("no saves before JOIN") }, checkFor = { usa }) }
+        val out = Wizard.client(c, joinSfc, FakeSaveSink(), checkFor = { europe }, ask = { awaitCancellation() })
+        assertEquals(ClientOutcome.Refused("The host stopped waiting.\n\nPlease try again."), out)
+        assertEquals(HostOutcome.Turned(null), hostJob.await())
+    }
+
+    @Test fun a_game_picked_as_another_one_is_not_asked_about_again_but_its_bios_is() = runTest {
+        suspend fun asked(hostCaps: String): FilesDiffer? {
+            val (h, c) = PipeChannel.pair()
+            var asked: FilesDiffer? = null
+            val join = joinMd.copy(game = "Another Game", any = true, tag = "SEGACD")
+            val job = async { Wizard.client(c, join, FakeSaveSink(), checkFor = { GameCheck("bbbb", "11--11") }, ask = { asked = it; true }) }
+            h.readLine(1000)
+            h.writeLine("HELLO 3 $sonicEsc host 2 caps=core=picodrive,tag=SEGACD,$hostCaps"); assertEquals("JOIN", h.readLine(1000))
+            h.writeLine("START 2")
+            job.await()
+            return asked
+        }
+        assertEquals(null, asked("rc=aaaa,bc=11--11"))
+        assertEquals(FilesDiffer(game = false, bios = true), asked("rc=aaaa,bc=22--11"))
+    }
+
+    @Test fun a_joiner_that_switches_core_compares_the_bios_of_the_core_it_will_run() = runTest {
+        val (h, c) = PipeChannel.pair()
+        val job = async { Wizard.client(c, joinMd, FakeSaveSink(), checkFor = { core -> GameCheck(bios = if (core == "picodrive") "11----" else "22----") }, ask = { error("the same BIOS there") }) }
+        h.readLine(1000)
+        h.writeLine("HELLO 3 $sonicEsc host 2 caps=core=genesis_plus_gx,tag=GPGX,bc=22----"); assertEquals("JOIN", h.readLine(1000))
+        h.writeLine("START 2")
+        assertEquals(ClientOutcome.Started("genesis_plus_gx", 2), job.await())
     }
 }
 

@@ -11,7 +11,7 @@ class PipeChannel private constructor(
     override suspend fun readLine(timeoutMs: Long): String {
         val sb = StringBuilder()
         while (true) {
-            val b = withTimeoutOrNull(timeoutMs) { inbox.receive() } ?: throw NetplayIoException("timeout")
+            val b = receive(timeoutMs)
             if (b == '\n'.code.toByte()) return sb.toString().removeSuffix("\r")
             sb.append(b.toInt().toChar())   // fixtures are ASCII + 0x1F
         }
@@ -21,13 +21,16 @@ class PipeChannel private constructor(
         (line + "\n").encodeToByteArray().forEach { outbox.send(it) }
     }
     override suspend fun readBytes(into: ByteArray, offset: Int, length: Int, timeoutMs: Long) {
-        withTimeoutOrNull(timeoutMs) { for (i in 0 until length) into[offset + i] = inbox.receive() } ?: throw NetplayIoException("timeout")
+        for (i in 0 until length) into[offset + i] = receive(timeoutMs)
     }
     override suspend fun writeBytes(bytes: ByteArray, offset: Int, length: Int) {
         if (closed) throw NetplayIoException("closed")
         for (i in offset until offset + length) outbox.send(bytes[i])
     }
-    override fun close() { closed = true }
+    /** The next byte; what was sent before the other end closed still arrives, as on a socket. */
+    private suspend fun receive(timeoutMs: Long): Byte =
+        (withTimeoutOrNull(timeoutMs) { inbox.receiveCatching() } ?: throw NetplayIoException("timeout")).getOrNull() ?: throw NetplayIoException("closed by the other end")
+    override fun close() { closed = true; outbox.close() }
     companion object {
         /** [hostSees]: the host end's remoteAddress (the client); [clientSees]: the client end's (the host). */
         fun pair(hostSees: String = "10.0.0.2", clientSees: String = "10.0.0.1"): Pair<PipeChannel, PipeChannel> {

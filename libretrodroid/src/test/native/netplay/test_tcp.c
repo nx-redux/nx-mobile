@@ -193,7 +193,7 @@ static void* final_thread(void* arg) {
 	final_job* j = (final_job*)arg;
 	uint8_t scratch[512];
 	uint64_t t0 = np_net_now_ms();
-	np_tcp_final_flush(j->fd, final_flush_cb, 500, 20, 2000, scratch, sizeof(scratch));
+	np_tcp_final_flush(j->fd, final_flush_cb, 500, 20, 0, 2000, scratch, sizeof(scratch));
 	j->took = np_net_now_ms() - t0;
 	return NULL;
 }

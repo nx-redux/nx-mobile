@@ -254,7 +254,7 @@ GB/GBC and GBA link as on the NX Redux handheld (nx-redux main 2f25643b):
 - gambatte: `HAVE_NETWORK` is on upstream (`jni/Android.mk`); nx-redux `patches/gambatte/002` (async slave reply) minus
   its `Makefile.common` hunk (`-lpthread`; bionic has pthreads in libc). `003`: an option update that changes nothing
   keeps the link, the port is free again at once, and the service thread makes the link and links again after a drop on
-  either side (TCP keepalive finds a peer that went silent; the wire is unchanged). `004`: the game takes one byte
-  each time it listens and the next transfer waits for that, 50 ms at most; with `002` alone Tetris's two-player round
-  never starts. The side that listens needs it (the player who did not start the two-player game), so a handheld
-  without it still fails there.
+  either side (TCP keepalive finds a peer that went silent). The game takes one byte each time it listens, no sooner
+  than the partner's game sent it, and the next transfer waits for that; with `002` alone Tetris's two-player round
+  never starts. The host leads when both games send at once, and only the partner's address is let in. It is the
+  handheld's patch but for an atomic flag; a message's second byte differs from before it, so both devices need it.

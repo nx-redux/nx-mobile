@@ -37,6 +37,19 @@ class NetplaySavesTest {
         assertNull(NetplaySaves.localName("../nxsave.srm", "My Game (EU)"))
     }
 
+    @Test fun a_sega_cd_hosts_backup_memory_travels_on_genesis_plus_gx_only() {
+        assertEquals(mapOf("nxscd.brm" to "Sonic CD (USA).brm"), NetplaySaves.segaCdFiles("Sonic CD (USA).chd", perGame = true))
+        assertEquals("scd_U.brm", NetplaySaves.segaCdFiles("Sonic CD (USA).cue", perGame = false)["nxscdu.brm"])
+        assertEquals(emptyMap(), NetplaySaves.segaCdFiles("Sonic The Hedgehog (USA).md", perGame = true))
+        // the joiner's core opens the file of its BIOS's region, which the host's per-game file cannot tell
+        assertEquals(listOf("scd_U.brm", "scd_E.brm", "scd_J.brm"), NetplaySaves.segaCdLocalNames("nxscd.brm"))
+        assertEquals(listOf("scd_J.brm"), NetplaySaves.segaCdLocalNames("nxscdj.brm"))
+        assertNull(NetplaySaves.segaCdLocalNames("nxsave.srm"))
+        assertTrue(NetplaySaves.isWireName("genesis_plus_gx", "nxscdu.brm"))
+        assertFalse(NetplaySaves.isWireName("picodrive", "nxscdu.brm"))
+        assertTrue(NetplaySaves.ALL_WIRE_NAMES.containsAll(listOf("nxscd.brm", "nxscdu.brm", "nxscde.brm", "nxscdj.brm")))
+    }
+
     @Test fun whitelist_matches_the_handheld() {
         assertTrue(NetplaySaves.isSafe("nxsave.srm"))
         for (bad in listOf("", ".", "..", "-x", "a/b", "a b", "x".repeat(64))) assertFalse(NetplaySaves.isSafe(bad), bad)

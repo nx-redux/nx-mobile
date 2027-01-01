@@ -59,6 +59,9 @@ Changed:
   not `MGBA-mgba`); the update moves them, and the `.minui` folder is gone. Device Sync needs the handheld's update of
   the same release.
 - First-launch tips: B closes one for now; only Don't show again, selected, hides it for good.
+- Netplay needs this update on both devices, phone and handheld: an older one is refused, and both are told to update.
+- Netplay: when the two games or their BIOS files are not the same version, the player who joins is asked whether to go on.
+- Same-screen netplay plays with the same emulator options on both devices; the player's own settings are kept.
 - PPSSPP 2.0.1: phone slowdowns of 2.0 fixed, older cheats and RetroAchievements work again, shader caches kept, game fixes.
 
 Fixed:
@@ -119,11 +122,28 @@ Fixed:
   WonderSwan and a few more): the game asks which of the two to use before it starts.
 - With the home folder on an SD card and NX Redux as the phone's home app, the library was empty after a restart until
   the screen went off and on: it comes back as soon as the card is ready. Games in a ROM folder on a card do too.
+- Netplay: fewer games drift apart, mostly N64, PlayStation and arcade; Sega CD backup memory goes along with the save.
+- GBA and Game Boy links: leaving from the open menu tells the other player at once.
+- Sega CD on Genesis Plus GX with RAM Cart Size off no longer closes the game.
+- Doom: a save from another version is refused; it closed the game. PC Engine and PlayStation states load in more cases.
 - Home's This month and Most played cards follow a change of home folder at once.
 - Games no longer all count as New on Home after the SD card was away for a while, or after a change of home folder.
 
 - [ ] Write them out on release day, with the docs' "What's new", and check each against the build.
 - [ ] After the release: ask the reporter of #362 to try it (their issue is closed).
+
+## Netplay version 3 with the handheld (fix/netplay-protocol-3): checks and docs owed
+
+Released together with the handheld's next version: an older side is refused. Unit-tested. Checked on the Nova with a Smart
+Pro S and a Brick (2027-01-01): SNES, arcade (Metal Slug), N64 (Mario Kart 64) and Sega CD in step; the question on different
+game files, each side joining; an older peer refused both ways; Crystal to the trade counter; a GBA link left from the menu.
+
+- [ ] A phone hosting Sega CD on Genesis Plus GX for a handheld: the joiner sees the host's backup memory (only the offer
+      was checked).
+- [ ] PlayStation with a handheld, on both cores.
+- [ ] A different BIOS: the question names it.
+- [ ] Two phones: one Wi-Fi session and one over the cable.
+- [ ] The website's netplay page: both devices need the update, and the question about different files.
 
 ## Game Switcher from inside a game (feat/game-switcher-flow): checks and docs owed
 

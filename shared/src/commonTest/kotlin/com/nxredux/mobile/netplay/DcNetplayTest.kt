@@ -87,7 +87,7 @@ class DcNetplayTest {
         val hello = HelloCodec.parse(HelloCodec.format(Hello.host("Soulcalibur", 2, caps)))
         assertEquals("e10c53c2f8b9", hello?.dcBios)
         // the handheld's DC.pak sends only the fingerprint
-        assertEquals("none", HelloCodec.parse("HELLO 2 Soulcalibur host 2 caps=dcbios=none")?.dcBios)
+        assertEquals("none", HelloCodec.parse("HELLO 3 Soulcalibur host 2 caps=dcbios=none")?.dcBios)
         assertEquals("core=snes9x,tag=SFC", Caps.of("snes9x", "SFC"))
     }
 

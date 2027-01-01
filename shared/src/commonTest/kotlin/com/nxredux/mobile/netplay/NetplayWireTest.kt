@@ -34,10 +34,14 @@ class NetplayWireTest {
         cases.forEach { (input, out) -> assertEquals(out, NetplayWire.normalize(input), input) }
     }
 
-    @Test fun equivalent_needs_a_non_empty_match() {
+    @Test fun equivalent_takes_the_same_name_or_the_same_letters_and_digits() {
         assertTrue(NetplayWire.equivalent("Super Mario Kart (USA)", "super mario kart"))
         assertFalse(NetplayWire.equivalent("Pokemon - FireRed (USA)", "Pokemon - LeafGreen (USA)"))
-        assertFalse(NetplayWire.equivalent("(Unl) [b]", "(Unl) [b]"))
+        assertFalse(NetplayWire.equivalent("(Unl) [b]", "(Unl) [c]"))
+        assertFalse(NetplayWire.equivalent("", ""))
+        // no Latin letter or digit: only the very same name matches
+        assertTrue(NetplayWire.equivalent("ロックマン", "ロックマン"))
+        assertFalse(NetplayWire.equivalent("ロックマン", "がんばれゴエモン"))
     }
 
     @Test fun game_name_drops_only_the_last_extension() {
@@ -72,10 +76,17 @@ class NetplayWireTest {
         val long = "é".repeat(40)                       // 80 bytes in UTF-8
         val decoded = NetplayWire.decodeDiscovery(NetplayWire.encodeDiscovery(long))!!
         assertEquals("é".repeat(31), decoded.game)        // 62 bytes: the 32nd é would cross byte 63
+        assertTrue(NetplayWire.equivalentToHeard(decoded.game, long))
+        assertFalse(NetplayWire.equivalentToHeard("Mega Man", "Mega Man X"))   // short: not cut, another game
+        // The handheld cuts at byte 63, here inside a character of 2, 3 and 4 bytes.
+        for (c in listOf("é", "한", "a" + "\uD83D\uDE00")) {
+            val own = "x" + c.repeat(40)
+            for (cut in 61..63) assertTrue(NetplayWire.equivalentToHeard(own.encodeToByteArray().copyOf(cut).decodeToString(), own), "$c at $cut")
+        }
     }
 
     @Test fun reject_texts_are_the_handhelds() {
-        assertEquals("The host is running a\ndifferent netplay version.", NetplayText.reject(RejectReason.VERSION))
+        assertEquals("The two devices have different\nnetplay versions.\n\nUpdate NX Redux on both devices.", NetplayText.reject(RejectReason.VERSION))
         assertEquals("Both devices are hosting.\n\nOne of them must join instead.", NetplayText.reject(RejectReason.ROLE))
         assertEquals("The host refused the connection.", NetplayText.reject(RejectReason.CORE))   // a bare `core`
     }

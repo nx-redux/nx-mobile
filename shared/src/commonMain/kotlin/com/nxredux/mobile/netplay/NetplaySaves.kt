@@ -15,7 +15,7 @@ object NetplaySaves {
     /** The battery saves that travel: `.srm` and `.sav`, the handheld's `--fetch-files nxsave.srm,nxsave.sav`. */
     val EXTENSIONS = listOf("srm", "sav")
     const val WIRE_STEM = "nxsave"
-    /** The only names a host offers and a client takes. */
+    /** The names of a battery save on the wire. */
     val WIRE_NAMES = setOf("nxsave.srm", "nxsave.sav")
 
     /**
@@ -31,12 +31,40 @@ object NetplaySaves {
         return (ArchiveEntries.pick(names, extensions) as? ArchiveEntries.Pick.Single)?.fileName
     }
 
-    /** A name a joiner running [core] takes from the host: a Dreamcast session's files ([DcNetplaySaves]), else [WIRE_NAMES]. */
-    fun isWireName(core: String, name: String): Boolean =
-        if (NetplayCores.ggpo(core)) name in DcNetplaySaves.WIRE_NAMES else name in WIRE_NAMES
+    /** The name of a Sega CD game's backup memory kept per game. */
+    private const val SEGA_CD_PER_GAME = "nxscd.brm"
+    private val SEGA_CD_PER_BIOS = mapOf("nxscdu.brm" to "scd_U.brm", "nxscde.brm" to "scd_E.brm", "nxscdj.brm" to "scd_J.brm")
+    private val SEGA_CD_WIRE_NAMES = SEGA_CD_PER_BIOS.keys + SEGA_CD_PER_GAME
+
+    /** Genesis Plus GX keeps a Sega CD's backup memory in files of its own beside the game's save. */
+    const val SEGA_CD_CORE = "genesis_plus_gx"
+    private val SEGA_CD_EXTENSIONS = setOf("chd", "cue", "iso", "m3u")
+
+    /**
+     * The backup memory files a host on Genesis Plus GX offers for [romFileName]: wire name to the file in its save
+     * folder, one for the game ([perGame], the core's `system_bram` option) or one per region; empty for another game.
+     */
+    fun segaCdFiles(romFileName: String, perGame: Boolean): Map<String, String> = when {
+        romFileName.substringAfterLast('.', "").lowercase() !in SEGA_CD_EXTENSIONS -> emptyMap()
+        perGame -> mapOf(SEGA_CD_PER_GAME to "${NetplayWire.gameName(romFileName)}.brm")
+        else -> SEGA_CD_PER_BIOS
+    }
+
+    /**
+     * Where a joiner keeps the backup memory [wire], null for any other name. It runs the core with one file per region
+     * whatever the host's option is, so the host's per-game file goes to all three: the core opens the one of its BIOS.
+     */
+    fun segaCdLocalNames(wire: String): List<String>? =
+        if (wire == SEGA_CD_PER_GAME) SEGA_CD_PER_BIOS.values.toList() else SEGA_CD_PER_BIOS[wire]?.let(::listOf)
+
+    /** A name a joiner running [core] takes from the host: a Dreamcast session's files ([DcNetplaySaves]), else the battery saves. */
+    fun isWireName(core: String, name: String): Boolean = when {
+        NetplayCores.ggpo(core) -> name in DcNetplaySaves.WIRE_NAMES
+        else -> name in WIRE_NAMES || (core == SEGA_CD_CORE && name in SEGA_CD_WIRE_NAMES)
+    }
 
     /** Every name any session moves (the rsync module's filter). */
-    val ALL_WIRE_NAMES: Set<String> get() = WIRE_NAMES + DcNetplaySaves.WIRE_NAMES
+    val ALL_WIRE_NAMES: Set<String> get() = WIRE_NAMES + SEGA_CD_WIRE_NAMES + DcNetplaySaves.WIRE_NAMES
 
     /** `<stem>.<ext>` → `nxsave.<ext>` for a battery-save extension; anything else is not sent. */
     fun wireName(fileName: String, stem: String): String? {

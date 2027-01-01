@@ -887,6 +887,94 @@ static int case_wire_and_keepalive(void) {
 	return 0;
 }
 
+static int raw_host_with_client(uint16_t port, int* lfd_out);
+
+/* The peer's menu may stay open: its KEEPALIVE starts the 30 s again while it is paused. */
+static int case_keepalive_renews_a_peer_pause(void) {
+	uint16_t port = next_port++;
+	fake_set(1000000);
+	core_reset(1);
+	CHECK(np_start(NP_ROLE_HOST, "127.0.0.1", port, fake_clock) == 0);
+	int fd = raw_connect(port);
+	CHECK(fd >= 0);
+	CHECK(raw_sync(fd) == 0);
+	CHECK(raw_pkt(fd, 0x0A, 0, NULL, 0) == 0);
+	CHECK(wait_state(NP_PEER_PAUSED, 3000, 0) == 0);
+	int secs = 0;
+	fake_set(fake_clock() + 20000u);
+	CHECK(np_get_state(&secs, NULL) == NP_PEER_PAUSED && secs == 10);
+	CHECK(raw_pkt(fd, 0x0C, 2, NULL, 0) == 0);
+	uint64_t t0 = real_ms();
+	while (secs != 30 && real_ms() - t0 < 3000) {
+		nap_ms(2);
+		CHECK(np_get_state(&secs, NULL) == NP_PEER_PAUSED);
+	}
+	CHECK(secs == 30);
+	np_shutdown();
+	close(fd);
+	return 0;
+}
+
+/* The app in the background before the state is out: KEEPALIVE every 500 ms. Then menus open on both sides during the
+ * exchange: every packet of theirs is skipped and the state still goes through. */
+static int case_sync_survives_menus_host(void) {
+	uint16_t port = next_port++;
+	fake_set(1000000);
+	core_reset(1);
+	CHECK(np_start(NP_ROLE_HOST, "127.0.0.1", port, fake_clock) == 0);
+	int fd = raw_connect(port);
+	CHECK(fd >= 0);
+	CHECK(wait_state(NP_SYNCING, 3000, 0) == 0);
+	const uint8_t ka[7] = {0x0C, 0, 0, 0, 0, 0, 0};
+	for (int i = 0; i < 3; i++) {
+		fake_set(fake_clock() + 500u);
+		CHECK(expect_bytes(fd, ka, sizeof(ka)) == 0);
+	}
+	np_pause();
+	CHECK(raw_pkt(fd, 0x0A, 0, NULL, 0) == 0);
+	CHECK(raw_pkt(fd, 0x0C, 0, NULL, 0) == 0);
+	CHECK(raw_pkt(fd, 0x0B, 0, NULL, 0) == 0);
+	CHECK(raw_sync(fd) == 0);
+	np_shutdown();
+	close(fd);
+	return 0;
+}
+
+static int case_sync_survives_menus_client(void) {
+	uint16_t port = next_port++;
+	fake_set(1000000);
+	core_reset(0);
+	int lfd = -1;
+	int fd = raw_host_with_client(port, &lfd);
+	CHECK(fd >= 0);
+	static uint8_t state[CORE_SIZE];
+	memset(state, 0x5A, sizeof(state));
+	const uint8_t sz[4] = {0, 0, (uint8_t)(CORE_SIZE >> 8), (uint8_t)CORE_SIZE};
+	CHECK(raw_pkt(fd, 0x0C, 0, NULL, 0) == 0);
+	CHECK(raw_pkt(fd, 0x0A, 0, NULL, 0) == 0);
+	CHECK(raw_pkt(fd, 0x03, 0, sz, sizeof(sz)) == 0);
+	CHECK(raw_send(fd, state, CORE_SIZE) == 0);
+	CHECK(raw_pkt(fd, 0x0B, 0, NULL, 0) == 0);
+	/* the state is in, but the GL thread stands still: the host hears from us */
+	nap_ms(200);
+	fake_set(fake_clock() + 500u);
+	const uint8_t ka[7] = {0x0C, 0, 0, 0, 0, 0, 0};
+	CHECK(expect_bytes(fd, ka, sizeof(ka)) == 0);
+	for (int i = 0; i < 5; i++) {
+		CHECK(step(0) == 0);
+		nap_ms(2);
+	}
+	const uint8_t ack[7] = {0x05, 0, 0, 0, 0, 0, 0};
+	CHECK(expect_bytes(fd, ack, sizeof(ack)) == 0);
+	CHECK(memcmp(core_buf, state, CORE_SIZE) == 0);
+	CHECK(raw_pkt(fd, 0x09, 0, NULL, 0) == 0);
+	CHECK(wait_state(NP_RUNNING, 3000, 0) == 0);
+	np_shutdown();
+	close(fd);
+	close(lfd);
+	return 0;
+}
+
 static int case_ring_wrap_deterministic(void) {
 	uint16_t port = next_port++;
 	fake_set(1000000);
@@ -1914,6 +2002,9 @@ int main(void) {
 	local_case("oversize_header_ends_session", case_oversize_header);
 	local_case("presync_runs_before_state_sync", case_presync_runs_before_state_sync);
 	local_case("wire_bytes_and_keepalive_countdown", case_wire_and_keepalive);
+	local_case("keepalive_renews_a_peer_pause", case_keepalive_renews_a_peer_pause);
+	local_case("sync_survives_menus_host", case_sync_survives_menus_host);
+	local_case("sync_survives_menus_client", case_sync_survives_menus_client);
 	local_case("input_10_bytes_and_legacy_2_bytes", case_input_10_bytes_and_legacy_2_bytes);
 	local_case("local_pause_sends_pause_and_stops_input", case_local_pause_sends_pause_and_stops_input);
 	run_pair("client_connects_once_the_host_listens", late_host, late_client);

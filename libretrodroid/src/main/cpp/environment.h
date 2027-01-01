@@ -102,6 +102,8 @@ public:
     // Whether fast forward runs, for GET_FASTFORWARDING (flycast paces itself and only pushes
     // audio at FF speed once it can read it). Set by step() on the GL thread; cores read it from their own threads.
     void setFastForwarding(bool value) { fastForwarding.store(value); }
+    // The core is FBNeo, whose lockstep states take their layout from GET_AUDIO_VIDEO_ENABLE. Set after initialize().
+    void setFbneo(bool value) { fbneo = value; }
 
 private:
     static inline std::atomic<bool> coreWarningsLogged { true };
@@ -205,6 +207,7 @@ private:
     std::vector<std::pair<unsigned, uint32_t>> keyboardKeys;
     retro_keyboard_event_t keyboardCallback = nullptr;
     bool textInputOpen = false;
+    bool fbneo = false;
     bool preferVulkan = false;
     bool useVulkan = false;
     std::atomic<bool> loggedVulkanInterface { false };   // GET_HW_RENDER_INTERFACE logged this session

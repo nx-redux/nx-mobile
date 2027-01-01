@@ -3,7 +3,9 @@ package com.nxredux.mobile.ui
 import com.nxredux.mobile.netplay.Advert
 import com.nxredux.mobile.netplay.CableLinkRefused
 import com.nxredux.mobile.netplay.DcNetplaySaves
+import com.nxredux.mobile.netplay.FilesDiffer
 import com.nxredux.mobile.netplay.FoundHost
+import com.nxredux.mobile.netplay.GameCheck
 import com.nxredux.mobile.netplay.GbaWifiLink
 import com.nxredux.mobile.netplay.LocalWirelessHint
 import com.nxredux.mobile.netplay.NetplayChannel
@@ -32,6 +34,7 @@ import com.nxredux.mobile.tryQuietly
 import com.nxredux.mobile.ui.components.ScrollPresses
 import com.nxredux.mobile.ui.pad.NxButton
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -89,6 +92,9 @@ sealed interface NetplayPage {
     /** The host runs another game: the handheld's "Join anyway?" prompt (A joins, B goes back to the list). */
     data class JoinAnyway(val host: FoundHost, val text: String) : NetplayPage
 
+    /** The host's game or BIOS file is not this device's: join it anyway? The join waits for [answer]. */
+    data class FilesDiffer(val text: String, val answer: CompletableDeferred<Boolean>) : NetplayPage
+
     /** A join in progress (connecting, receiving saves, waiting for the host) or the start. */
     data class Progress(val title: String, val line: String) : NetplayPage
 
@@ -121,7 +127,7 @@ class NetplayController(
 ) {
     private val _page = MutableStateFlow<NetplayPage?>(null)
     val page: StateFlow<NetplayPage?> = _page.asStateFlow()
-    /** UP and DOWN on a page that is a text to read (the Join anyway question, an error): its scroll's steps. */
+    /** UP and DOWN on a page that is a text to read (a question, an error): its scroll's steps. */
     val textScroll = ScrollPresses()
 
     private var entry: Listed? = null
@@ -207,6 +213,11 @@ class NetplayController(
             is NetplayPage.JoinAnyway -> when (button) {
                 NxButton.A -> connect(p.host, any = true)
                 NxButton.B -> if (cableOn) backToRole() else showHosts()
+                else -> textScroll.press(button)
+            }
+            is NetplayPage.FilesDiffer -> when (button) {
+                NxButton.A -> { _page.value = NetplayPage.Progress(NetplayText.JOIN, NetplayText.CONNECTING); p.answer.complete(true) }
+                NxButton.B -> p.answer.complete(false)   // the join ends and shows the page it came from
                 else -> textScroll.press(button)
             }
             is NetplayPage.Progress -> if (button == NxButton.B && probeJob?.isActive == true) close()
@@ -378,6 +389,9 @@ class NetplayController(
                     NetplayPage.Hosting(p.title, "${wifi?.deviceName}  ${wifi?.ip}", NetplayText.WAITING_PLAYER)
                 }
                 holdScreen(true)
+                // Before anyone can join: a joiner waits only 5 s for this side's HELLO, which carries them.
+                val cores = if (cableLink) emptyList() else if (pick != null) listOf(own) else (NetplayCores.offered(tag) + own).distinct()
+                val checks = cores.associateWith { gameCheck(e, it) }
                 // A cable has no broadcast: the host's discovery goes to the peer alone (the handheld client peeks for it).
                 advert = if (link != null) platform.advertiseTo(game, link.peerIp) else platform.advertise(game)
                 watchLink()
@@ -399,8 +413,10 @@ class NetplayController(
                         withContext(work) {   // staging the saves and the rsync daemon: off the main thread
                             dcBios = if (NetplayCores.ggpo(own)) platform.dcBios() else null
                             Wizard.host(
-                                ch, HostOffer(game, tag, own, pick, usb, wl, cl, name = playerName(), dcBios = dcBios), saves = { platform.hostSaves(tag, rom, e.game.ref) },
+                                ch, HostOffer(game, tag, own, pick, usb, wl, cl, name = playerName(), dcBios = dcBios), saves = { run -> platform.hostSaves(tag, rom, e.game.ref, run) },
                                 padFor = { run -> segaPad(tag, run, rom, e) },
+                                checkFor = { run -> checks[run] ?: gameCheck(e, run) },
+                                onDiffer = { d -> hostStatus(NetplayText.filesDifferHosting(d)) },
                                 onSync = { hostStatus(NetplayText.SENDING) },
                                 onTransfer = { t -> hostStatus(NetplayText.transfer(t.sending, t.done, t.total)) },
                             )
@@ -422,7 +438,7 @@ class NetplayController(
                         }
                         is HostOutcome.Turned -> {
                             // The host keeps waiting after any refusal; some say why for a moment first.
-                            turnedAwayText(out, usb)?.let { hostStatus(it); delay(NOTICE_MS) }
+                            turnedAwayText(out, usb)?.let { hostStatus(it); delay(if (out.reason == RejectReason.VERSION.wire) VERSION_NOTICE_MS else NOTICE_MS) }
                             hostStatus(NetplayText.WAITING_PLAYER)
                         }
                     }
@@ -434,6 +450,7 @@ class NetplayController(
     }
 
     private fun turnedAwayText(out: HostOutcome.Turned, usb: Boolean): String? = if (out.noWifiModes) NetplayText.NO_WIFI_MODES else when (out.reason) {
+        RejectReason.VERSION.wire -> NetplayText.VERSION
         RejectReason.SYNC.wire -> NetplayText.SAVE_TRANSFER_FAILED
         RejectReason.CABLE_LINK.wire -> NetplayText.CABLE_LINK_NOT_PICKED
         Wizard.GAME_COPY_FAILED -> NetplayText.GAME_TRANSFER_FAILED
@@ -519,7 +536,7 @@ class NetplayController(
             // Discovery that cannot listen joins without the title check.
             val heard = tryOrNull { withTimeoutOrNull(USB_PEEK_MS) { platform.browse().first { it.ip == link.peerIp } } }
             val host = heard ?: FoundHost(link.peerIp, own)
-            if (NetplayWire.equivalent(host.game, own)) handshake(host, any = false)
+            if (NetplayWire.equivalentToHeard(host.game, own)) handshake(host, any = false)
             else _page.value = NetplayPage.JoinAnyway(host, NetplayText.joinAnyway(host.game, own))
         }
     }
@@ -549,7 +566,7 @@ class NetplayController(
                 val own = NetplayWire.gameName(entry?.game?.fileName ?: return)
                 // Cable Link pairs different games too (Ruby with Sapphire), as two GBAs on a real cable: no "Join anyway?".
                 if (role?.connection == NetplayLink.CABLE_LINK_WIFI) connect(host, any = true)
-                else if (NetplayWire.equivalent(host.game, own)) connect(host, any = false)
+                else if (NetplayWire.equivalentToHeard(host.game, own)) connect(host, any = false)
                 else _page.value = NetplayPage.JoinAnyway(host, NetplayText.joinAnyway(host.game, own))
             }
             NxButton.B -> { stopBrowse(); backToRole() }
@@ -585,6 +602,8 @@ class NetplayController(
         var core = first
         var mayRetry = true
         while (true) {
+            // Before connecting: a host waits only 5 s for this side's HELLO, which carries them.
+            val check = gameCheck(e, core)
             val ch = connectWithRetries(host.ip, link) ?: run {
                 _page.value = NetplayPage.Error(NetplayText.CONNECT_FAILED, errorBack())
                 return
@@ -599,6 +618,8 @@ class NetplayController(
                         onSync = { joinProgress(NetplayText.RECEIVING) },
                         onWaiting = { n -> joinProgress(NetplayText.youArePlayer(n)) },
                         onTransfer = { t -> joinProgress(NetplayText.transfer(t.sending, t.done, t.total)) },
+                        checkFor = { run -> if (run == core) check else gameCheck(e, run) },
+                        ask = ::askFilesDiffer,
                     )
                 }
             } finally {
@@ -610,6 +631,10 @@ class NetplayController(
                     core = out.core
                     mayRetry = false
                     joinProgress(NetplayText.CONNECTING)
+                }
+                ClientOutcome.Declined -> {
+                    if (cableOn) backToRole() else showHosts()
+                    return
                 }
                 is ClientOutcome.Refused -> {
                     _page.value = NetplayPage.Error(out.message, errorBack())
@@ -628,6 +653,19 @@ class NetplayController(
                 }
             }
         }
+    }
+
+    /** The check values the two sides compare, for [e] run on [core]; none for a link session, or when they cannot be read. */
+    private suspend fun gameCheck(e: Listed, core: String): GameCheck {
+        if (NetplayCores.isLink(core)) return GameCheck.NONE
+        return tryOr({ GameCheck.NONE }) { withContext(work) { platform.gameCheck(e.system.tag, core, e.game.fileName, e.game.ref, e.game.folder) } }
+    }
+
+    /** Called from the handshake's thread: the question on the page, then the player's answer. */
+    private suspend fun askFilesDiffer(differs: FilesDiffer): Boolean {
+        val answer = CompletableDeferred<Boolean>()
+        _page.update { if (it is NetplayPage.Progress) NetplayPage.FilesDiffer(NetplayText.filesDiffer(differs), answer) else it }
+        return answer.await()
     }
 
     /**
@@ -805,6 +843,8 @@ class NetplayController(
         const val HOST_GONE_TICKS = 5
         /** A refusal's flash on the waiting page (the handheld's WIZ_NET_NOTICE_MS). */
         const val NOTICE_MS = 1_500L
+        /** The same for a joiner on another netplay version: a longer text to read. */
+        const val VERSION_NOTICE_MS = 3_000L
         const val WIFI_POLL_MS = 1_000L
         const val CONNECT_ATTEMPTS = 3
         const val CONNECT_RETRY_MS = 1_500L
