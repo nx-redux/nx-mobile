@@ -15,6 +15,7 @@ import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
 import android.os.Process
+import android.os.SystemClock
 import android.provider.DocumentsContract
 import android.provider.Settings
 import android.view.Display
@@ -101,6 +102,7 @@ import com.nxredux.mobile.runner.ScreenCare
 import com.nxredux.mobile.runner.SecondScreenPresentation
 import com.nxredux.mobile.runner.SecondScreens
 import com.nxredux.mobile.runner.Shaders
+import com.nxredux.mobile.runner.SwitcherFirstFrame
 import com.nxredux.mobile.runner.SwitcherHandOverHub
 import com.nxredux.mobile.runner.SystemButtonKeys
 import com.nxredux.mobile.runner.SystemFiles
@@ -493,7 +495,9 @@ class MainActivity : ComponentActivity(), FolderPicker {
     private val initialUri: Uri = DocumentsContract.buildDocumentUri(SafTree.EXTERNAL_STORAGE, "primary:")
 
     override fun onCreate(savedInstanceState: Bundle?) {
+        val firstFrame = SwitcherFirstFrame(SystemClock.uptimeMillis())
         installSplashScreen()   // before super.onCreate: swaps Theme.NxMobile.Starting for Theme.NxMobile
+            .setKeepOnScreenCondition { firstFrame.waits(SwitcherHandOverHub.requests.value != null, SystemClock.uptimeMillis()) }
         super.onCreate(savedInstanceState)
         live += WeakReference(this)
         asHome = intent.hasCategory(Intent.CATEGORY_HOME)
