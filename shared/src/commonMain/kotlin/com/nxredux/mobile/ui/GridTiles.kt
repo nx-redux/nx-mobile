@@ -101,8 +101,11 @@ private fun gameTile(e: Listed, title: String) =
 internal fun abstractArtFor(e: Listed): String =
     e.appId?.let(::abstractAppArtUrl) ?: abstractArtUrl(e.system.tag, e.game.fileName)
 
-/** Continue's resume frame: the hidden save state's (Save & Quit's, [MainRow.Continue.shot]), else the resume slot's screenshot. */
-internal fun continueFrame(row: MainRow.Continue): String? = row.shot ?: row.resume.previewPath
+/**
+ * Continue's resume frame: the hidden save state's (Save & Quit's, [MainRow.Continue.shot]), else the resume slot's
+ * screenshot; a black one is left for the game's art.
+ */
+internal fun continueFrame(row: MainRow.Continue): String? = row.shot ?: row.resume.previewPath?.takeUnless { row.resume.blackPreview }
 
 /**
  * Home's Continue card pictures, in fallback order (the next shows when one fails to load): the [resumeFrame] (its hidden

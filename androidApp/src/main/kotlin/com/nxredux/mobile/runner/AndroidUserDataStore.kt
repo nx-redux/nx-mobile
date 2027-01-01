@@ -88,7 +88,7 @@ class AndroidUserDataStore(private val rootOf: () -> File) : UserDataStore {
         // NxPaths.thumb accepts 0..7 and 9; slot 8 has no screenshot in minarch's scheme.
         val bmp = slot.takeIf { it != 8 }?.let { File(root, paths.thumb(it)) }?.takeIf { it.exists() }
         val place = bmp?.let { placeOf(it, File(root, paths.thumbPlace(slot))) }
-        ResumeInfo(slot, bmp?.let { FileRefs.versioned(it.absolutePath, it.contentStamp()) }, bmp?.lastModified(), place)
+        ResumeInfo(slot, bmp?.let { FileRefs.versioned(it.absolutePath, it.contentStamp()) }, bmp?.lastModified(), place, blackPreview = bmp != null && isBlackPicture(bmp))
     }
 
     /**
@@ -100,7 +100,7 @@ class AndroidUserDataStore(private val rootOf: () -> File) : UserDataStore {
     }.getOrNull()?.let(PicturePlace::decode)
 
     override suspend fun hiddenStateShot(tag: String, fileName: String): String? = withContext(Dispatchers.IO) {
-        val bmp = File(root, menuPaths(tag, fileName).thumb(NxPaths.AUTO_SLOT)).takeIf { it.exists() }
+        val bmp = File(root, menuPaths(tag, fileName).thumb(NxPaths.AUTO_SLOT)).takeIf { it.exists() && !isBlackPicture(it) }
         bmp?.let { FileRefs.versioned(it.absolutePath, it.contentStamp()) }
     }
 

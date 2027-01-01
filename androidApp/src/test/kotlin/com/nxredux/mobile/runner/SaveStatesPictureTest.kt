@@ -34,6 +34,14 @@ class SaveStatesPictureTest {
         assertFalse(place.exists())
     }
 
+    @Test fun dropping_the_resume_points_picture_keeps_its_state() {
+        states.writeAuto(byteArrayOf(1))
+        states.writePicture(NxPaths.AUTO_SLOT, byteArrayOf(1), PicturePlace(100, 50, 0f, 0f, 100f, 50f))
+        states.dropAutoThumb()
+        assertFalse(picture.exists() || place.exists())
+        assertTrue(File(root, paths.state(NxPaths.AUTO_SLOT)).exists())
+    }
+
     @Test fun dropping_the_resume_point_or_a_slots_picture_drops_the_place_too() {
         states.writePicture(NxPaths.AUTO_SLOT, byteArrayOf(1), PicturePlace(100, 50, 0f, 0f, 100f, 50f))
         states.dropAuto()

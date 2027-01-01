@@ -22,7 +22,10 @@ interface UserDataStore {
     suspend fun writeBadges(choices: Map<String, String>): Boolean = true
     /** From `<rom.ext>.txt` / `<rom.ext>.<slot>.bmp` (PNG data; older files BMP) in the state folder of [tag]'s own emulator ([NxPaths.statesDir]). */
     suspend fun resumeInfo(tag: String, fileName: String): ResumeInfo
-    /** The hidden (auto) save state's frame, `<rom.ext>.9.bmp`, as a coil-loadable URI: what Save & Quit leaves; null when none. */
+    /**
+     * The hidden (auto) save state's frame, `<rom.ext>.9.bmp`, as a coil-loadable URI: what Save & Quit leaves;
+     * null when none, or when it is a black screen.
+     */
     suspend fun hiddenStateShot(tag: String, fileName: String): String? = null
 }
 

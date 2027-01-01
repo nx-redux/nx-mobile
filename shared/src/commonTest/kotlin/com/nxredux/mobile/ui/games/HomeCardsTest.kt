@@ -42,4 +42,10 @@ class HomeCardsTest {
         assertEquals(listOf("resume.png", "shot.png", abstractArtFor(game)), p.urls)
         assertEquals("resume.png", p.trimmed)
     }
+
+    @Test fun continueShowsItsArtForABlackResumeFrame() {
+        val p = homePictures(MainRow.Continue(game, ResumeInfo(1, "resume.png", blackPreview = true)), portrait = false)
+        assertEquals(listOf("shot.png", abstractArtFor(game)), p.urls)
+        assertNull(p.trimmed)
+    }
 }

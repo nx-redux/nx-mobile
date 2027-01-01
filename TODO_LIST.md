@@ -122,6 +122,9 @@ Fixed:
   WonderSwan and a few more): the game asks which of the two to use before it starts.
 - With the home folder on an SD card and NX Redux as the phone's home app, the library was empty after a restart until
   the screen went off and on: it comes back as soon as the card is ready. Games in a ROM folder on a card do too.
+- Device Sync on some Android versions (seen on Android 13) could leave out a newer save state or its picture, as the file
+  kept its old date.
+- Continue shows the game's art in place of a black picture, and never an older save's picture.
 - Netplay: fewer games drift apart, mostly N64, PlayStation and arcade; Sega CD backup memory goes along with the save.
 - GBA and Game Boy links: leaving from the open menu tells the other player at once.
 - Pokémon Union Room: a finished trade no longer ends with "Communication error".
