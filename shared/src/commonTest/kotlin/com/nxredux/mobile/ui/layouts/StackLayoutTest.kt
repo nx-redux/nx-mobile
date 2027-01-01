@@ -40,9 +40,6 @@ class StackLayoutTest {
         assertEquals(0.26f, stackItem(RowStyle.BACKDROP, 3f, g()).alpha, e)
         assertEquals(0.13f, stackItem(RowStyle.BACKDROP, 3.5f, g()).alpha, e)
         assertTrue(stackItem(RowStyle.BACKDROP, 3.9f, g()).visible); assertFalse(stackItem(RowStyle.BACKDROP, 4f, g()).visible)
-        assertEquals(0.6f, stackItem(RowStyle.CAROUSEL, 1f, g()).dim, e)
-        assertEquals(0.75f, stackItem(RowStyle.CAROUSEL, 2f, g()).dim, e)
-        assertEquals(0.85f, stackItem(RowStyle.CAROUSEL, 3f, g()).dim, e)
         assertEquals(1f, stackItem(RowStyle.CAROUSEL, 3f, g()).alpha, e)
     }
 

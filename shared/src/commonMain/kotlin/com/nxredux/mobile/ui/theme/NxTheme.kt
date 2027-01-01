@@ -118,6 +118,8 @@ data class NxColors(
     val fieldGround: Color = Color(0xFF2A2A2A)
     /** The ground behind a picture that may be missing or see-through: NxBadge, NxRichList's round thumbnails. */
     val pictureGround: Color = Color(0xFF1A1A1A)
+    /** Home's cards with no game's picture of their own (This month, the pinned tools, Browse all games): on the page's black they read as gaps between the covers. */
+    val cardGround: Color = Color(0xFF161616)
     /** A hint badge's label on its [main] disc or pill (NxBadgeGlyph). */
     val badgeText: Color = Color(0xFF1C1C1C)
     /** The in-game menu's save-slot card (on [main]): its date line. */

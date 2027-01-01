@@ -42,7 +42,6 @@ import com.nxredux.mobile.ui.components.nxTileFrame
 import com.nxredux.mobile.ui.components.rememberAppIcon
 import com.nxredux.mobile.ui.components.smoothFadeStops
 import com.nxredux.mobile.ui.consolesLabel
-import com.nxredux.mobile.ui.games.BROWSE_ALL_GAMES
 import com.nxredux.mobile.ui.games.HomeActionGlyph
 import com.nxredux.mobile.ui.games.groupedGames
 import com.nxredux.mobile.ui.games.homeTopName
@@ -231,7 +230,7 @@ internal fun BoxScope.HomeDock(
         ) {
             HomeActionGlyph(MainRow.AllGames, 18.dp, colors.listText)
             Column {
-                Text(if (u.homeGrid) BROWSE_ALL_GAMES else homeTopName(MainRow.AllGames), color = colors.listText, fontFamily = font, fontWeight = FontWeight.SemiBold, fontSize = NxTextSizes.cardTitle(), lineHeight = 20.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(homeTopName(MainRow.AllGames), color = colors.listText, fontFamily = font, fontWeight = FontWeight.SemiBold, fontSize = NxTextSizes.cardTitle(), lineHeight = 20.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 Text("${groupedGames(view.libraryGames)} · ${consolesLabel(view.libraryConsoles)}", color = colors.hint, fontFamily = font, fontWeight = FontWeight.SemiBold, fontSize = NxTextSizes.cardSmall, lineHeight = 14.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
         }

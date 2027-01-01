@@ -47,7 +47,7 @@ import com.nxredux.mobile.ui.games.homeCaptionLine
 import com.nxredux.mobile.ui.games.homeStackInfo
 import com.nxredux.mobile.ui.games.homeStackReason
 import com.nxredux.mobile.ui.games.homeTopBadge
-import com.nxredux.mobile.ui.games.homeTopName
+import com.nxredux.mobile.ui.games.homeDetailsName
 import com.nxredux.mobile.ui.games.shortConsoleName
 import com.nxredux.mobile.ui.listed
 import com.nxredux.mobile.ui.shownInfo
@@ -174,7 +174,7 @@ internal fun HomeCarouselScreen(
         val mosaic = remember(view.newest, portrait) { view.newest.map { gamePictures(it, null, portrait) } }
         val longPress = onLongPress?.let { lp -> remember(rows, lp, tabMenu) { { i: Int -> if (homeCarouselMenu(rows.getOrNull(i), tabMenu)) lp(i) } } }
         val onTool = remember(items) { { items.getOrNull(focus())?.let(::homeStripRow) == true } }
-        val title = remember(items) { { items.getOrNull(focus())?.let { homeTopName(it) } } }
+        val title = remember(items) { { items.getOrNull(focus())?.let { homeDetailsName(it) } } }
         val console = remember(items) {
             {
                 when (val r = items.getOrNull(focus())) {
@@ -267,8 +267,8 @@ internal fun HomeCarouselScreen(
                 tiles = {
                     remember(items, cards, art) {
                         cards.map(items) { r ->
-                            // The tools' group as a game's card: beside the selection the row dims every other card, which over a Backdrop would show as a slab between its squares.
-                            r.listed()?.let { gameGridTiles(listOf(it), art).first() } ?: if (homeStripRow(r)) GridTile.Game(null, "") else GridTile.Collection("")
+                            // Every other card as a game's: beside the selection the row dims what is not one, which sinks a grey card into the page.
+                            r.listed()?.let { gameGridTiles(listOf(it), art).first() } ?: GridTile.Game(null, "")
                         }
                     }
                 },

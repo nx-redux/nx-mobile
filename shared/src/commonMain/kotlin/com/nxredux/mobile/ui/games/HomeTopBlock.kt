@@ -142,8 +142,8 @@ internal const val BROWSE_ALL_GAMES = "Browse all games"
 internal const val SHOW_OTHERS = "Show others"
 private const val SHOW_OTHERS_LINE = "Other games to start with"
 
-/** The name on Home Grid's details of [row]. */
-internal fun homeGridName(row: MainRow): String =
+/** The name over [row]'s details, away from its card, which has [homeTopName]: All games says what A does. */
+internal fun homeDetailsName(row: MainRow): String =
     if (row == MainRow.AllGames) BROWSE_ALL_GAMES else homeTopName(row)
 
 /**

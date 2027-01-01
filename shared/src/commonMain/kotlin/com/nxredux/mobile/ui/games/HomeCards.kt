@@ -166,10 +166,10 @@ private fun CardLabel(title: String, modifier: Modifier = Modifier) = Text(
     fontSize = NxTextSizes.cardSmall, lineHeight = 14.sp, maxLines = 1, modifier = modifier,
 )
 
-/** The cards' bottom fade: black at the foot to clear [CARD_FADE_SHARE] up, so the text over it reads. */
+/** The cards' bottom fade: the card's ground at the foot to clear [CARD_FADE_SHARE] up, so the text over it reads. */
 @Composable
 private fun CardFade(modifier: Modifier) {
-    val ground = LocalNxColors.current.background
+    val ground = LocalNxColors.current.cardGround
     // role: the card fade's clear end, then 85% partway, then the ground at the foot
     val stops = listOf(0f to ground.copy(alpha = 0f), 0.55f to ground.copy(alpha = 0.85f), 1f to ground)
     Box(modifier.fillMaxWidth().fillMaxHeight(CARD_FADE_SHARE).drawWithCache { onDrawBehind(ditheredVerticalGradient(stops, 0f, size.height)) })
@@ -181,7 +181,7 @@ private val CARD_TOP_FADE = 28.dp
 /** A picture card's top fade: the ground under the label band melting into the picture, so it has no hard top edge. */
 @Composable
 private fun CardTopFade() {
-    val ground = LocalNxColors.current.background
+    val ground = LocalNxColors.current.cardGround
     // role: the card top fade: the ground, 60% partway, then clear
     val stops = listOf(0f to ground, 0.45f to ground.copy(alpha = 0.6f), 1f to ground.copy(alpha = 0f))
     Box(Modifier.padding(top = CARD_ART_TOP).fillMaxWidth().height(CARD_TOP_FADE).drawWithCache { onDrawBehind(ditheredVerticalGradient(stops, 0f, size.height)) })
@@ -196,7 +196,7 @@ private fun CardTopFade() {
 internal fun HomeMonthCard(strip: HomeStrip, cells: List<HomeMonthCell>, selected: Boolean, modifier: Modifier = Modifier) {
     val colors = LocalNxColors.current
     val font = LocalNxFont.current
-    BoxWithConstraints(modifier.nxTileFrame(selected).clip(NX_TILE_SHAPE).background(colors.background)) {
+    BoxWithConstraints(modifier.nxTileFrame(selected).clip(NX_TILE_SHAPE).background(colors.cardGround)) {
         val small = smallCard(maxWidth, maxHeight)
         val pad = 10.dp
         val gap = 3.dp
@@ -212,7 +212,13 @@ internal fun HomeMonthCard(strip: HomeStrip, cells: List<HomeMonthCell>, selecte
             CardFade(Modifier.align(Alignment.BottomCenter))
         }
         CardLabel("This month", Modifier.padding(start = pad, top = pad))
-        val figure = NxTextSizes.cardFigure(small)
+        // "No play yet" is wider than a time: words' size where a figure's would cut it.
+        val measurer = rememberTextMeasurer()
+        val style = LocalTextStyle.current.copy(fontFamily = font, fontWeight = FontWeight.SemiBold, fontSize = NxTextSizes.cardFigure(small))
+        val room = constraints.maxWidth - with(LocalDensity.current) { (pad * 2).roundToPx() }
+        val figure = remember(strip.played, style, room) {
+            if (measurer.measure(strip.played, style, maxLines = 1, softWrap = false).size.width <= room) style.fontSize else NxTextSizes.cardTitle(small = true)
+        }
         Column(Modifier.align(Alignment.BottomStart).padding(pad)) {
             Text(strip.played, color = colors.listText, fontFamily = font, fontWeight = FontWeight.SemiBold, fontSize = figure, lineHeight = NxTextSizes.line(figure), maxLines = 1, overflow = TextOverflow.Ellipsis)
             homeMonthAchievements(strip)?.let {
@@ -223,14 +229,14 @@ internal fun HomeMonthCard(strip: HomeStrip, cells: List<HomeMonthCell>, selecte
 }
 
 /**
- * All games (Carousel): four library pictures as a 2 × 2 mosaic, 3 dp of black between them (greyed with the row), the
+ * All games (Carousel): four library pictures as a 2 × 2 mosaic, 3 dp of the card's ground between them (greyed with the row), the
  * label band, then the big [count] and "[consoles] consoles" over a bottom fade.
  */
 @Composable
 internal fun HomeAllGamesCard(count: Int, consoles: Int, pictures: List<HomePictures>, selected: Boolean, tint: ArtTint, instant: Boolean, modifier: Modifier = Modifier) {
     val colors = LocalNxColors.current
     val font = LocalNxFont.current
-    BoxWithConstraints(modifier.nxTileFrame(selected).clip(NX_TILE_SHAPE).background(colors.background)) {
+    BoxWithConstraints(modifier.nxTileFrame(selected).clip(NX_TILE_SHAPE).background(colors.cardGround)) {
         val figure = NxTextSizes.cardFigure(smallCard(maxWidth, maxHeight))
         Column(Modifier.fillMaxSize().padding(top = CARD_ART_TOP).homeArt(tint, instant), verticalArrangement = Arrangement.spacedBy(3.dp)) {
             for (r in 0 until 2) Row(Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(3.dp)) {
@@ -253,7 +259,7 @@ internal fun HomeAllGamesCard(count: Int, consoles: Int, pictures: List<HomePict
 @Composable
 internal fun HomeActionCard(row: MainRow, title: String, line: String, selected: Boolean, modifier: Modifier = Modifier) {
     val colors = LocalNxColors.current
-    BoxWithConstraints(modifier.nxTileFrame(selected).background(colors.background, NX_TILE_SHAPE).padding(10.dp)) {
+    BoxWithConstraints(modifier.nxTileFrame(selected).background(colors.cardGround, NX_TILE_SHAPE).padding(10.dp)) {
         val size = NxTextSizes.cardTitle(smallCard(maxWidth + 20.dp, maxHeight + 20.dp))
         HomeActionGlyph(row, 18.dp, colors.listText)
         Column(Modifier.align(Alignment.BottomStart)) {
@@ -268,7 +274,7 @@ internal fun HomeActionCard(row: MainRow, title: String, line: String, selected:
 internal fun HomeActionBar(row: MainRow, title: String, line: String, selected: Boolean, modifier: Modifier = Modifier) {
     val colors = LocalNxColors.current
     Row(
-        modifier.nxTileFrame(selected).background(colors.background, NX_TILE_SHAPE).padding(horizontal = 16.dp),
+        modifier.nxTileFrame(selected).background(colors.cardGround, NX_TILE_SHAPE).padding(horizontal = 16.dp),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         HomeActionGlyph(row, 18.dp, colors.listText)

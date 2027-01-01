@@ -56,6 +56,8 @@ class HomeTopBlockTest {
         assertEquals("Advance Wars", homeTopName(MainRow.Pin(aw)))
         assertEquals("This month", homeTopName(MainRow.MonthCard))
         assertEquals("All games", homeTopName(MainRow.AllGames))
+        assertEquals("Browse all games", homeDetailsName(MainRow.AllGames))
+        assertEquals("This month", homeDetailsName(MainRow.MonthCard))
     }
 
     @Test fun homeFactsByRowKind() {

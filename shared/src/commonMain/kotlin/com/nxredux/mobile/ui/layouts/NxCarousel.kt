@@ -7,13 +7,11 @@ import com.nxredux.mobile.ui.InfoKind
 import com.nxredux.mobile.ui.InfoLine
 import com.nxredux.mobile.ui.components.CaptionGlide
 import com.nxredux.mobile.ui.components.ItemTaps
-import com.nxredux.mobile.ui.components.NX_TILE_SHAPE
 import com.nxredux.mobile.ui.components.PageInset
 import com.nxredux.mobile.ui.components.nxEdgeFades
 import com.nxredux.mobile.ui.components.nxPageInset
 import com.nxredux.mobile.ui.games.BadgedTitle
 import com.nxredux.mobile.ui.games.CaptionInfoRow
-import com.nxredux.mobile.ui.games.NX_CARD_CORNER
 import com.nxredux.mobile.ui.games.NxMenuTile
 import com.nxredux.mobile.ui.genreParts
 import com.nxredux.mobile.ui.screenFrame
@@ -23,13 +21,11 @@ import com.nxredux.mobile.ui.theme.NxTextSizes
 import com.nxredux.mobile.ui.theme.nxSelectionBlockFacts
 import com.nxredux.mobile.ui.theme.nxSelectionName
 import androidx.compose.runtime.compositionLocalOf
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -39,7 +35,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.TextStyle
@@ -265,7 +260,6 @@ private fun BoxScope.CarouselItem(
     left: LeftCarouselPlace? = null,   // a left-anchored row's places instead ([LeftGameListCarousel])
     override: (@Composable () -> Unit)? = null,   // Home's stat card, drawn in the tile's place
 ) {
-    val colors = LocalNxColors.current
     val geometry by rememberUpdatedState(g)
     val shownAt by rememberUpdatedState(at)
     Box(
@@ -295,13 +289,6 @@ private fun BoxScope.CarouselItem(
     ) {
         if (override != null) override()
         else NxMenuTile(tile, lit = lit, modifier = Modifier.fillMaxSize())
-        // A neighbour's black layer, on the tile's own rounded shape (a card Home draws itself is a tile, not a Carousel
-        // card): the greyscale dims a game's picture already, a card Home draws itself still takes the dim layer.
-        if (tile !is GridTile.Game) Box(
-            Modifier.fillMaxSize().clip(if (override != null) NX_TILE_SHAPE else RoundedCornerShape(NX_CARD_CORNER.dp))
-                .graphicsLayer { alpha = left?.dim(i - at()) ?: rowItem(RowStyle.CAROUSEL, i - at(), g, reach).dim }
-                .background(colors.background),
-        )
     }
 }
 
