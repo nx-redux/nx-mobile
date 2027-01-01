@@ -486,6 +486,7 @@ void LibretroDroid::create(
         struct retro_system_info info {};
         core->retro_get_system_info(&info);
         Environment::setCoreWarningsLogged(info.library_name == nullptr || strcmp(info.library_name, "melonDS DS") != 0);
+        Environment::getInstance().setFbneo(info.library_name != nullptr && strncmp(info.library_name, "FinalBurn Neo", 13) == 0);
         std::lock_guard<std::mutex> lock(coreIdentityLock);
         coreName = info.library_name ? info.library_name : "";
         coreVersion = info.library_version ? info.library_version : "";

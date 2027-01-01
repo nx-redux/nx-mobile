@@ -120,10 +120,11 @@ int np_tcp_connect_retry(const char* ip, uint16_t port, int wake_fd, int attempt
 typedef bool (*np_tcp_flush_fn)(int fd);
 
 /* On the way out: keep flushing (POLLOUT waits of poll_ms) for up to flush_ms of real time or until the queue is
- * empty, then half-close. With linger_ms > 0, then wait that long for the peer's FIN, reading into scratch and
+ * empty, wait settle_ms (a peer that looks at the connection before the packets on it can read them first), then
+ * half-close. With linger_ms > 0, then wait that long for the peer's FIN, reading into scratch and
  * dropping what arrives. The caller closes fd. */
-void np_tcp_final_flush(int fd, np_tcp_flush_fn flush, int flush_ms, int poll_ms, int linger_ms, uint8_t* scratch,
-						size_t scratch_len);
+void np_tcp_final_flush(int fd, np_tcp_flush_fn flush, int flush_ms, int poll_ms, int settle_ms, int linger_ms,
+						uint8_t* scratch, size_t scratch_len);
 
 /* ---- Start / shutdown -------------------------------------------------------------------------------------------- */
 

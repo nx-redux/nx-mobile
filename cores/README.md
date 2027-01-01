@@ -223,14 +223,15 @@ GB/GBC and GBA link as on the NX Redux handheld (nx-redux main 2f25643b):
   licence files.
 - gpSP: nx-redux `patches/gpsp/001` (RFU disconnect fix), `002` (RFU queue 4 → 16), `004` (real link cable:
   `gpsp_serial` `lockstep`, and `auto_cable`, which the app sets for `auto` over the USB cable), `007` and `009` (bounds
-  checks on what a peer and the game itself send) after our `gpsp.patch`; their `003` is left out (our patch covers the
+  checks on what a peer and the game itself send) after our `gpsp.patch`, and our `010` (a client reads what the host
+  sent before it closed the link; nx-redux needs it too); their `003` is left out (our patch covers the
   JIT cache). `NX_SIOLS_DIR` is passed on the ndk-build line.
 - mGBA: nx-redux `patches/mgba/001` as is (real link cable; a `CMakeLists.txt` hunk compiles `sio_lockstep` in through
   `-DNX_SIOLS_DIR`). The combined core is GPL-2.0-or-later (MPL-2.0 §3.3).
 - mGBA: nx-redux `patches/mgba/003` (the `mgba_link_mode` option: gpSP's Wireless Adapter and Pokemon / Advance Wars
   cable protocols), built on `001` alone. It compiles `gba_wifi_link/` in through `-DNX_GWL_DIR`, the shared protocol
   library copied from nx-redux `workspace/all/cores/gba_wifi_link` with its host tests (`gmake test-gwl`, which check
-  its gpSP files against `gpsp_HASH` plus gpSP `patches/gpsp/001`, `002`, `007` and `009`). Its `NOTICE.txt` is appended
+  its gpSP files against `gpsp_HASH` plus gpSP `patches/gpsp/001`, `002`, `007`, `009` and `010`). Its `NOTICE.txt` is appended
   to the mGBA licence file. The app asks `gwl_mode.c` (compiled into libretrodroid) which mode a ROM uses.
 - mGBA: `patches/mgba/004-pair-cable.patch`, phone only (nx-redux never carries it), for Cable Link over Wi-Fi: pair
   mode runs two GBAs in one core, joined by mGBA's own in-process link cable (`src/gba/sio/lockstep.c`, which the
@@ -254,7 +255,7 @@ GB/GBC and GBA link as on the NX Redux handheld (nx-redux main 2f25643b):
 - gambatte: `HAVE_NETWORK` is on upstream (`jni/Android.mk`); nx-redux `patches/gambatte/002` (async slave reply) minus
   its `Makefile.common` hunk (`-lpthread`; bionic has pthreads in libc). `003`: an option update that changes nothing
   keeps the link, the port is free again at once, and the service thread makes the link and links again after a drop on
-  either side (TCP keepalive finds a peer that went silent; the wire is unchanged). `004`: the game takes one byte
-  each time it listens and the next transfer waits for that, 50 ms at most; with `002` alone Tetris's two-player round
-  never starts. The side that listens needs it (the player who did not start the two-player game), so a handheld
-  without it still fails there.
+  either side (TCP keepalive finds a peer that went silent). The game takes one byte each time it listens, no sooner
+  than the partner's game sent it, and the next transfer waits for that; with `002` alone Tetris's two-player round
+  never starts. The host leads when both games send at once, and only the partner's address is let in. It is the
+  handheld's patch but for an atomic flag; a message's second byte differs from before it, so both devices need it.

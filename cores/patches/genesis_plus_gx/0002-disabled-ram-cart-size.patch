@@ -1,0 +1,17 @@
+# license: modifies Genesis Plus GX (https://github.com/libretro/Genesis-Plus-GX), non-commercial Genesis Plus GX license (LICENSE.txt); this patch is distributed under the same license.
+# The RAM Cart Size option's "disabled" is id 0xff (what the ID register answers without a cart), and the size mask
+# then shifted by 268: undefined, and clang's result made bram_load write 4 GB past the cart, a crash as a Sega CD game
+# loads. The shift count is now taken modulo 32, as the handheld's gcc build does, so both sides of a netplay session
+# keep the same 4 KB area.
+diff --git a/core/cd_hw/cd_cart.c b/core/cd_hw/cd_cart.c
+--- a/core/cd_hw/cd_cart.c
++++ b/core/cd_hw/cd_cart.c
+@@ -202,7 +202,7 @@ void cd_cart_init(void)
+     memset(scd.cartridge.area, 0x00, sizeof(scd.cartridge.area));
+ 
+     /* backup RAM size mask */
+-    scd.cartridge.mask = (1 << (scd.cartridge.id + 13)) - 1;
++    scd.cartridge.mask = (1u << ((scd.cartridge.id + 13) & 31)) - 1;
+ 
+     /* enable RAM cartridge write access */
+     scd.cartridge.prot = 1;

@@ -51,16 +51,14 @@ class NetplayLinkOptionsTest {
         assertNull(NetplayLinkOptions.ipDigits("1.2.3.+4"))
     }
 
-    @Test fun a_gb_host_serves_and_a_gb_joiner_dials_the_host() {
-        assertEquals(
-            mapOf("gambatte_gb_link_network_port" to "56400", "gambatte_gb_link_mode" to "Network Server"),
-            NetplayLinkOptions.forSession(session(NetplayRole.HOST, "gambatte"), null),
-        )
-        val joiner = NetplayLinkOptions.forSession(session(NetplayRole.CLIENT, "gambatte", peer = "192.168.1.7"), null)
-        assertEquals("Network Client", joiner["gambatte_gb_link_mode"])
-        assertEquals("56400", joiner["gambatte_gb_link_network_port"])
-        assertEquals("192168001007".map { it.toString() }, (1..12).map { joiner["gambatte_gb_link_network_server_ip_$it"] })
-        assertEquals(14, joiner.size)
+    @Test fun each_gb_side_gets_its_mode_the_port_and_the_other_devices_address() {
+        for ((role, mode) in listOf(NetplayRole.HOST to "Network Server", NetplayRole.CLIENT to "Network Client")) {
+            for ((peer, digits) in listOf("192.168.1.7" to "192168001007", "fe80::1" to "000000000000")) {
+                val want = mapOf("gambatte_gb_link_network_port" to "56400", "gambatte_gb_link_mode" to mode) +
+                    digits.mapIndexed { i, d -> "gambatte_gb_link_network_server_ip_${i + 1}" to d.toString() }
+                assertEquals(want, NetplayLinkOptions.forSession(session(role, "gambatte", peer = peer), null), "$role $peer")
+            }
+        }
     }
 
     @Test fun a_3ds_host_opens_the_room_and_a_3ds_joiner_dials_the_host() {

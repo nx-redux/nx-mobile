@@ -38,14 +38,14 @@ class WizardNamesTest {
     @Test fun a_side_with_a_name_says_so_in_its_caps() = runTest {
         val (h, c) = PipeChannel.pair()
         async { Wizard.host(h, hostGb, saves = { error("unused") }) }
-        c.writeLine("HELLO 2 $redEsc client caps=core=gambatte,tag=GB")
-        assertEquals("HELLO 2 $redEsc host 2 caps=core=gambatte,tag=GB,nm=1", c.readLine(1000))
+        c.writeLine("HELLO 3 $redEsc client caps=core=gambatte,tag=GB"); c.writeLine("JOIN")
+        assertEquals("HELLO 3 $redEsc host 2 caps=core=gambatte,tag=GB,nm=1", c.readLine(1000))
     }
 
     @Test fun a_handheld_joiner_never_gets_a_name_line() = runTest {
         val (h, c) = PipeChannel.pair()
         val hostJob = async { Wizard.host(h, hostGb, saves = { error("a link session copies no saves") }) }
-        c.writeLine("HELLO 2 $redEsc client caps=core=gambatte,tag=GB")   // no nm=1
+        c.writeLine("HELLO 3 $redEsc client caps=core=gambatte,tag=GB"); c.writeLine("JOIN")   // no nm=1
         c.readLine(1000)
         assertEquals("START 2", c.readLine(1000))
         c.writeLine("START")
@@ -66,7 +66,7 @@ class WizardNamesTest {
     @Test fun a_missing_name_line_only_costs_the_name() = runTest {
         val (h, c) = PipeChannel.pair()
         val hostJob = async { Wizard.host(h, hostGb, saves = { error("a link session copies no saves") }) }
-        c.writeLine("HELLO 2 $redEsc client caps=core=gambatte,tag=GB,nm=1")
+        c.writeLine("HELLO 3 $redEsc client caps=core=gambatte,tag=GB,nm=1"); c.writeLine("JOIN")
         c.readLine(1000)
         c.readLine(1000)   // START 2
         c.writeLine("START")   // then no NAME

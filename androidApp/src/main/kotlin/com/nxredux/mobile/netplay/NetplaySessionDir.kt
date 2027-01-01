@@ -122,7 +122,7 @@ object NetplaySessionDir {
         }
 
         override suspend fun pull(hostIp: String, wireName: String) {
-            requireNotNull(localName(wireName)) { "not a save: $wireName" }
+            requireNotNull(localNames(wireName)) { "not a save: $wireName" }
             val p = puller ?: throw IOException("no rsync on this device")
             p.pull(hostIp, wireName, stage)
             if (!File(stage, wireName).isFile) throw IOException("rsync left no $wireName")
@@ -131,9 +131,10 @@ object NetplaySessionDir {
         override fun commit() = synchronized(NetplaySessionDir) {
             try {
                 stage.listFiles().orEmpty().forEach { f ->
-                    val local = File(stage, localName(f.name) ?: throw IOException("not a save: ${f.name}"))
-                    local.parentFile?.mkdirs()
-                    if (!f.renameTo(local)) throw IOException("rename failed: ${f.name}")
+                    val locals = (localNames(f.name) ?: throw IOException("not a save: ${f.name}")).map { File(stage, it) }
+                    locals.forEach { it.parentFile?.mkdirs() }
+                    locals.drop(1).forEach { f.copyTo(it, overwrite = true) }
+                    if (!f.renameTo(locals.first())) throw IOException("rename failed: ${f.name}")
                 }
                 session.deleteRecursively()
                 if (session.exists() || !stage.renameTo(session)) throw IOException("cannot promote the session copy")
@@ -148,7 +149,11 @@ object NetplaySessionDir {
             synchronized(NetplaySessionDir) { stage.deleteRecursively() }
         }
 
-        /** A battery save's `<stem>.<ext>`, or a Dreamcast session's file where flycast reads it ([DcNetplaySaves.localPath]). */
-        private fun localName(wire: String): String? = NetplaySaves.localName(wire, stem) ?: DcNetplaySaves.localPath(wire, rom)
+        /**
+         * A battery save's `<stem>.<ext>`, a Sega CD game's backup memory ([NetplaySaves.segaCdLocalNames]), or a Dreamcast
+         * session's file where flycast reads it ([DcNetplaySaves.localPath]).
+         */
+        private fun localNames(wire: String): List<String>? =
+            NetplaySaves.segaCdLocalNames(wire) ?: (NetplaySaves.localName(wire, stem) ?: DcNetplaySaves.localPath(wire, rom))?.let(::listOf)
     }
 }

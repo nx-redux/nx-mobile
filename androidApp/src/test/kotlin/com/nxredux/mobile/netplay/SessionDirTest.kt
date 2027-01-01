@@ -47,6 +47,14 @@ class SessionDirTest {
         assertEquals(listOf("10.0.0.1 nxsave.srm", "10.0.0.1 nxsave.srm"), p.pulls)
     }
 
+    @Test fun a_sega_cd_hosts_backup_memory_lands_under_every_region_name() {
+        val sink = NetplaySessionDir.sink(tmp.root, "Sonic CD (USA).chd", FakePuller())
+        sink.begin()
+        for (wire in listOf("nxsave.srm", "nxscd.brm")) sink.pullNow(wire)
+        sink.commit()
+        assertEquals(setOf("Sonic CD (USA).srm", "scd_U.brm", "scd_E.brm", "scd_J.brm"), NetplaySessionDir.dir(tmp.root).list()!!.toSet())
+    }
+
     @Test fun a_dreamcast_hosts_files_land_where_flycast_reads_them() {
         val sink = NetplaySessionDir.sink(tmp.root, "Soulcalibur (USA).chd", FakePuller())
         sink.begin()

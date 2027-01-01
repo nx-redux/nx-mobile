@@ -68,6 +68,9 @@ sealed interface ClientOutcome {
         val cableLink: CableLinkSetup? = null, val peerName: String? = null, val peerDcBios: String? = null, val pad: String? = null,
     ) : ClientOutcome
 
+    /** The player went back at the question about different files: nothing to say. */
+    data object Declined : ClientOutcome
+
     /** The join failed; [message] is the user-facing text. */
     data class Refused(val message: String) : ClientOutcome
 

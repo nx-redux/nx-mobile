@@ -17,7 +17,7 @@ class SyncAreasTest {
             ),
             SyncAreas.SHARED_RULES,
         )
-        assertEquals(SyncAreas.SHARED_RULES.map { "--filter=$it" }, SyncAreas.sharedFilterArgs())
+        assertEquals((listOf("- /P8-native/") + SyncAreas.SHARED_RULES).map { "--filter=$it" }, SyncAreas.sharedFilterArgs())
         assertEquals(
             listOf("--exclude=._*", "--exclude=.DS_Store", "--exclude=*.tmp", "--exclude=*.part") +
                 SyncAreas.SAVES_PER_DEVICE.map { "--exclude=$it" },
@@ -37,7 +37,7 @@ class SyncAreasTest {
         val outside = listOf(
             ".x-y/z", ".ra/token", ".minui/recent.txt", ".minui/placeholders/x.png", ".minui/GB/Tetris.gb.0.bmp", ".minui/GB/Tetris.gb.txt",
             "NDS-advanced-drastic/config/tg5040/drastic.cfg", "DC-flycast/data/vmu.bin", "DC-flycast/nx-seeded.txt",
-            "N64-mupen64plus/x", "music-player/list.m3u", "media-player/x", "PORTS-portmaster/.bashrc",
+            "N64-mupen64plus/x", "music-player/list.m3u", "media-player/x", "PORTS-portmaster/.bashrc", "P8-native/home/config.txt",
             "GB-gambatte/._Tetris.gb.st0", "GB-gambatte/.DS_Store", "GB-gambatte/Tetris.gb.st0.1a2b3c4d.tmp", "GB-gambatte/Tetris.gb.txt.part",
             "GB-gambatte/Tetris.gb.9.bmp.place",
             "minuisettings.txt", "game_logs.sqlite", "noshyphen/x",

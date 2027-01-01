@@ -31,6 +31,7 @@ import com.nxredux.mobile.library.disc.DiscProbe
 import com.nxredux.mobile.lowLatencyWifiLock
 import com.nxredux.mobile.netplay.DcNetplaySaves
 import com.nxredux.mobile.netplay.GgpoSession
+import com.nxredux.mobile.netplay.NetplayCoreOptions
 import com.nxredux.mobile.netplay.NetplayCores
 import com.nxredux.mobile.netplay.NetplayLinkKind
 import com.nxredux.mobile.netplay.NetplayLinkOptions
@@ -547,6 +548,8 @@ internal class LaunchPipeline(private val host: LaunchHost) {
         val dolphinContent: CompletableDeferred<String>,
         val netplayPad: NetplayPads.Pad?,
         val options: List<Variable>,
+        /** The keys a lockstep session decides ([NetplayCoreOptions.unsaved]). */
+        val sessionOptions: Set<String>,
         val linkOptions: Map<String, String>,
         val frontend: FrontendSettings,
     ) {
@@ -772,7 +775,7 @@ internal class LaunchPipeline(private val host: LaunchHost) {
                 if (SystemRows.isRow(content.value)) DownloadPlayWireless.on(it, n3ds = N3dsDownloadPlay.isRow(content.value)) else it
             }
             // netplay: both devices run the host's Controller Type when both sides sent theirs (NetplaySession.segaPad), the
-            // single-player path then picks the pad; else Auto here and the handheld pak's fixed pad (NetplayPads).
+            // single-player path then picks the pad; else Auto here and the session's fixed pad (NetplayPads).
             val sessionPad = np?.segaPad?.takeIf { PadMap.isSegaPadTag(tag) }
             if (np != null && PadMap.isSegaPadTag(tag)) frontendValues = frontendValues + (PadOptions.SEGA_PAD to (sessionPad ?: SegaPadType.AUTO))
             // onCreate laid out by the launch's word ([EXTRA_PAD_HIDDEN]; none from a test hook): a pad the game's settings
@@ -814,7 +817,10 @@ internal class LaunchPipeline(private val host: LaunchHost) {
                 else DualScreen.n3dsForcedOptions(launchDual, n3dsSync.n3dsSkinStack() && !npLocks)
             if (n3dsSplit != null && !n3dsViews) dual.n3dsSwapBeforeSplit = DualScreen.n3dsSwapRestore(null, resolved.values)
             n3dsSync.n3dsSwapPinnedHalfFolded = N3dsOptions.appliesTo(tag) && !npLocks && n3dsSync.n3dsHalfFoldedPin(launchDual)
-            val options = FrontendOptions.coreValues(resolved.values)
+            // netplay: the options a lockstep session fixes replace the player's ([NetplayCoreOptions]).
+            val storedCore = FrontendOptions.coreValues(resolved.values)
+            val sessionOptions = if (np == null) emptySet() else NetplayCoreOptions.unsaved(np.coreId, np.role, storedCore)
+            val options = (if (np == null) storedCore else NetplayCoreOptions.apply(np.coreId, np.role, storedCore))
                 .filterNot { (k, _) -> k == N3dsOptions.LAYOUT && N3dsOptions.appliesTo(tag) }   // set from the row below
                 .filterNot { (k, _) -> n3dsSplit?.containsKey(k) == true }
                 .map { (k, v) -> Variable(k, v) } +
@@ -907,7 +913,7 @@ internal class LaunchPipeline(private val host: LaunchHost) {
             val frontend = FrontendSettings.parse(frontendValues)
             return LaunchConfig(
                 coreFile, np, tag, title, coreId, descriptor, players, content, romFileName, home, sessionDir, extraction,
-                shaderExtraction, realPath, companions, discs, dolphinContent, netplayPad, options, linkOptions, frontend,
+                shaderExtraction, realPath, companions, discs, dolphinContent, netplayPad, options, sessionOptions, linkOptions, frontend,
             )
         }
     }
@@ -1239,15 +1245,15 @@ internal class LaunchPipeline(private val host: LaunchHost) {
                         GgpoSession.env(cfg.descriptor?.id, cfg.np)
                     // ParaLLEl-RDP's upscaling follows the driver just picked (Auto stays native on the Adreno's own one).
                     val res3dAlso = res3d.launchAlsoSet(customDriver = driver != null, gpu = launchGpu ?: DeviceTraits.gpu)
-                    // netplay link: the link options are this launch's too (a session's port, mode and peer; a solo mGBA's cable): never saved.
-                    graphicsForcedOptions = graphics.forcedOptions.keys + cfg.linkOptions.keys + prepared.hleOptions.keys +
+                    // netplay link: the link options are this launch's too (a session's port, mode and peer; a solo mGBA's cable), as are
+                    // those a lockstep session fixes: never saved.
+                    graphicsForcedOptions = graphics.forcedOptions.keys + cfg.sessionOptions + cfg.linkOptions.keys + prepared.hleOptions.keys +
                         DownloadPlayScreen.unsavedOptions(cfg.dsMenu, cfg.n3dsDownloadPlay)
                     GLRetroViewData(host.activity).apply {
                         coreFilePath = cfg.coreFile
                         systemDirectory = prepared.systemDir.absolutePath
                         savesDirectory = prepared.savesDir.absolutePath
-                        // netplay: the handheld pak's pad options (NetplayPads) replace the Controller Type's, and a link
-                        // session's (NetplayLinkOptions) the user's, set even when absent.
+                        // netplay link: the session's options (NetplayLinkOptions) replace the user's, set even when absent.
                         // N64: Max High-Res VRAM Limit's Auto becomes a number for this device's memory (N64HiresPack.vramLimit).
                         val n64Vram = if (cfg.descriptor?.id == MUPEN64PLUS_NEXT_ID) {
                             val total = totalRam()
@@ -1255,7 +1261,7 @@ internal class LaunchPipeline(private val host: LaunchHost) {
                             NxLog.i(TAG_LOG, "N64 hi-res VRAM limit: $limit MB (device ${total / (1024 * 1024)} MB)")
                             mapOf(N64HiresPack.VRAM_KEY to limit)
                         } else emptyMap()
-                        val forced = cfg.netplayPad?.options.orEmpty() + cfg.linkOptions + wiiScreen + nds3dLaunch + res3dAlso + ps2BiosOption + n64Vram + prepared.hleOptions + graphics.forcedOptions +
+                        val forced = cfg.linkOptions + wiiScreen + nds3dLaunch + res3dAlso + ps2BiosOption + n64Vram + prepared.hleOptions + graphics.forcedOptions +
                             (if (cfg.dsMenu) DsMenu.FORCED_OPTIONS else emptyMap()) +
                             (if (cfg.n3dsDownloadPlay) N3dsDownloadPlay.FORCED_OPTIONS else emptyMap())
                         variables = withForced(cfg.options, forced).toTypedArray()
@@ -1291,7 +1297,7 @@ internal class LaunchPipeline(private val host: LaunchHost) {
                         if (cfg.descriptor?.id == WiiDolphinController.DOLPHIN_ID || cfg.descriptor?.id == "cemu") controllerPorts = wii.launchPorts(cfg.players)
                         if (cfg.descriptor?.id == SegaPadType.GPGX) SegaPadType.gpgxPorts(launchSega, cfg.players)?.let { controllerPorts = it }
                         if (cfg.descriptor?.id == SegaPadType.PICODRIVE && launchSega != null) controllerPorts = SegaPadType.picodrivePorts(launchSega, launchSegaPad, cfg.players)
-                        cfg.netplayPad?.ports?.takeIf { it.isNotEmpty() }?.let { controllerPorts = controllerPorts + it }   // netplay: the pak's ports 0-1
+                        cfg.netplayPad?.ports?.takeIf { it.isNotEmpty() }?.let { controllerPorts = controllerPorts + it }   // netplay: ports 0-1
                         if (BuildConfig.TEST_HOOKS && launchSega != null) NxTestResults.write(host.activity, "pad",
                             "session" to cfg.np?.segaPad, "setting" to launchSega, "drawn" to launchSegaPad?.name,
                             "port0" to controllerPorts[0], "port1" to controllerPorts[1])

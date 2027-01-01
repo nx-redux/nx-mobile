@@ -110,8 +110,11 @@ object SegaCdBios {
         else -> emptyList()
     }
 
+    /** The names PicoDrive looks for, for [region], without extension and first match first; Genesis Plus GX knows only the last. */
+    fun stems(region: DiscRegion): List<String> = PICODRIVE.getValue(region)
+
     /** The `.bin` names a dump of [region]'s Sega CD BIOS goes by, either core's: any of their listed dumps boots that region's discs. */
-    fun dumpNames(region: DiscRegion): List<String> = PICODRIVE.getValue(region).map { "$it.bin" }
+    fun dumpNames(region: DiscRegion): List<String> = stems(region).map { "$it.bin" }
 
     /** The region a Sega CD BIOS file name stands for ([dumpNames], ignoring case); null for any other name. */
     fun regionOfName(name: String): DiscRegion? =

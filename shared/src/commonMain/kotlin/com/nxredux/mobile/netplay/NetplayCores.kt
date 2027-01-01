@@ -21,7 +21,7 @@ object NetplayCores {
         "32X" to listOf("picodrive"),
         "PS" to listOf("pcsx_rearmed", "swanstation"), "PSX" to listOf("swanstation", "pcsx_rearmed"),
         "FBN" to listOf("fbneo"),
-        "N64" to listOf("mupen64plus_next"),   // two players, the session's emulation options forced (NetplayPads)
+        "N64" to listOf("mupen64plus_next"),   // two players, the session's emulation options forced (NetplayCoreOptions)
         "GB" to listOf("gambatte"), "GBC" to listOf("gambatte"),   // GB link: gambatte's own network serial (TCP 56400)
         // GBA link: the netpacket interface over TCP 55437. Both folders run either core (the same raw flash save).
         "GBA" to listOf("gpsp", "mgba"), "MGBA" to listOf("mgba", "gpsp"),

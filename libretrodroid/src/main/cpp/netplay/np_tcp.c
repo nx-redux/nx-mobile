@@ -189,8 +189,8 @@ int np_tcp_connect_retry(const char* ip, uint16_t port, int wake_fd, int attempt
 	return NP_TCP_CONNECT_GAVE_UP;
 }
 
-void np_tcp_final_flush(int fd, np_tcp_flush_fn flush, int flush_ms, int poll_ms, int linger_ms, uint8_t* scratch,
-						size_t scratch_len) {
+void np_tcp_final_flush(int fd, np_tcp_flush_fn flush, int flush_ms, int poll_ms, int settle_ms, int linger_ms,
+						uint8_t* scratch, size_t scratch_len) {
 	uint64_t t0 = np_net_now_ms();
 	for (;;) {
 		bool pending = flush(fd);
@@ -199,6 +199,8 @@ void np_tcp_final_flush(int fd, np_tcp_flush_fn flush, int flush_ms, int poll_ms
 		struct pollfd p = {fd, POLLOUT, 0};
 		poll(&p, 1, poll_ms);
 	}
+	if (settle_ms > 0)
+		poll(NULL, 0, settle_ms);
 	shutdown(fd, SHUT_WR);
 	if (linger_ms <= 0)
 		return;

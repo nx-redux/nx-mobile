@@ -90,7 +90,9 @@ int nl_client_id(void);
  * seen). 30 s of it ends the session. Idempotent. */
 void nl_pause(void);
 void nl_resume(void); /* PAUSE 0 (and HOLD release); idempotent */
-void nl_leave(void);  /* DISCONNECT, then ENDED (reason NONE) */
+/* DISCONNECT, then ENDED (reason NONE). While paused here, PAUSE 0 (and HOLD release) goes first and the connection closes
+ * 50 ms later, so the peer's game is let go. */
+void nl_leave(void);
 /* Both pointers may be NULL; seconds_left counts the peer's pause only (0 otherwise). */
 nl_state nl_get_state(int* seconds_left, nl_reason* reason);
 bool nl_active(void); /* started and not ENDED/FAILED */

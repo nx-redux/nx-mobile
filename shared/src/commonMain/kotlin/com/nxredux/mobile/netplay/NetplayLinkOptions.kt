@@ -4,7 +4,7 @@ import com.nxredux.mobile.netplay.usb.UsbHello
 
 /**
  * The core options a link session gives its core before load. GB and GBA as the handheld sets them: nx-redux
- * `gblink.c` (gambatte's link mode, port and the host's address as 12 digits) and `gbalink_mode.c` (gpSP's
+ * `gblink.c` (gambatte's link mode, port and the other device's address as 12 digits) and `gbalink_mode.c` (gpSP's
  * `gpsp_serial` and mGBA's `mgba_link_mode` for the transport). Also the DS, 3DS and Dolphin rooms, PSP ad hoc and
  * Cable Link's paired mGBA. Lockstep cores get none.
  */
@@ -324,12 +324,10 @@ object NetplayLinkOptions {
     fun forSession(session: NetplaySession, linkMode: String?, roomName: String? = null, ndsMac: String? = null): Map<String, String> = when (session.linkKind) {
         NetplayLinkKind.GBLINK -> buildMap {
             put(GB_PORT_KEY, GB_PORT.toString())
-            if (session.role == NetplayRole.HOST) {
-                put(GB_MODE, GB_SERVER)
-            } else {
-                put(GB_MODE, GB_CLIENT)
-                (ipDigits(session.peerIp) ?: "0".repeat(12)).forEachIndexed { i, d -> put(gbIpKey(i + 1), d.toString()) }
-            }
+            put(GB_MODE, if (session.role == NetplayRole.HOST) GB_SERVER else GB_CLIENT)
+            // The joiner dials this address; the host lets only it in (all zeros: anyone). Sent together with the mode: the
+            // core starts its listener again when the address changes later.
+            (ipDigits(session.peerIp) ?: "0".repeat(12)).forEachIndexed { i, d -> put(gbIpKey(i + 1), d.toString()) }
         }
         NetplayLinkKind.NETPACKET -> {
             val mode = linkMode?.ifEmpty { null } ?: defaultMode(session.coreId)

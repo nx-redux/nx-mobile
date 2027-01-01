@@ -83,7 +83,7 @@ class FakeNetplayPlatform(
         lan.pending.send(h)
         return c
     }
-    override suspend fun hostSaves(tag: String, romFileName: String, content: ContentRef): HostSaves {
+    override suspend fun hostSaves(tag: String, romFileName: String, content: ContentRef, core: String): HostSaves {
         hostSavesCalls += Triple(tag, romFileName, content)
         return hostSavesFor().also { served += it }
     }
@@ -91,6 +91,9 @@ class FakeNetplayPlatform(
         probes += romFileName
         return gbaMode
     }
+    /** [gameCheck]'s answer per core. */
+    var check: (String) -> GameCheck = { GameCheck.NONE }
+    override suspend fun gameCheck(tag: String, core: String, romFileName: String, content: ContentRef, folder: ContentRef): GameCheck = check(core)
     /** [segaPadSetting]'s answer; throws when null (unreadable settings). */
     var segaPad: String? = "auto"
     override suspend fun segaPadSetting(tag: String, coreId: String, romFileName: String, content: ContentRef): String =

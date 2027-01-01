@@ -26,7 +26,7 @@ interface NetplayPlatform {
     /** Broadcasts [game] on UDP [NetplayWire.DISCOVERY_PORT] every second until [Advert.stop]. */
     fun advertise(game: String): Advert
     /**
-     * Protocol 2 "wizard" hosts, one emission per advert heard (a host is emitted again every second while it hosts, so a
+     * "Wizard" hosts, one emission per advert heard (a host is emitted again every second while it hosts, so a
      * listener can tell one that changed game or went away), this device's own IP ignored.
      */
     fun browse(): Flow<FoundHost>
@@ -41,11 +41,16 @@ interface NetplayPlatform {
     /** The Connection the Role page showed last, remembered for the next session. */
     var lastLink: NetplayLink
     /**
-     * The game's battery saves from private storage, staged as `nxsave.srm`/`nxsave.sav` for one joiner; throws when
-     * unreadable. [content] is the game file, listed when it is an archive the runner unpacks (saves may be named after
-     * the inner file).
+     * The game's battery saves from private storage, staged as `nxsave.srm`/`nxsave.sav` for one joiner (with a Sega CD
+     * game's backup memory when the session runs Genesis Plus GX, [core]); throws when unreadable. [content] is the game
+     * file, listed when it is an archive the runner unpacks (saves may be named after the inner file).
      */
-    suspend fun hostSaves(tag: String, romFileName: String, content: ContentRef): HostSaves
+    suspend fun hostSaves(tag: String, romFileName: String, content: ContentRef, core: String): HostSaves
+    /**
+     * The check values of the game file [content] and of the BIOS [core] opens for it, which the two sides compare
+     * ([GameCheck]); [folder] holds the game (an arcade game's BIOS may be beside it). Reads a whole cartridge ROM.
+     */
+    suspend fun gameCheck(tag: String, core: String, romFileName: String, content: ContentRef, folder: ContentRef): GameCheck = GameCheck.NONE
     /**
      * The GBA game's own link mode as a caps token ([GbaWifiLink]), read from [content] (the game file [romFileName]);
      * "none" when it cannot be read as a ROM (an archive, a document that will not open). Reads the whole ROM, on the
@@ -185,13 +190,13 @@ data class NetplaySession(
 /** The browse filter: which discovery packets become a [FoundHost]. Pure, so every platform filters alike. */
 object NetplayDiscovery {
     /**
-     * The host [packet] (its [length] bytes) from [senderIp] advertises, or null when it is not a protocol 2 wizard packet
-     * or comes from [ownIp].
+     * The host [packet] (its [length] bytes) from [senderIp] advertises, or null when it is not a wizard packet or comes
+     * from [ownIp]. Its version does not count: the HELLO refuses another one, and says to update.
      */
     fun accept(packet: ByteArray, length: Int, senderIp: String, ownIp: String?): FoundHost? {
         if (senderIp == ownIp) return null
         val d = NetplayWire.decodeDiscovery(packet, length) ?: return null
-        if (d.version != NetplayWire.VERSION || d.linkMode != NetplayWire.LINK_MODE) return null
+        if (d.linkMode != NetplayWire.LINK_MODE) return null
         return FoundHost(senderIp, d.game)
     }
 }
