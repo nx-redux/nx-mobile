@@ -188,6 +188,14 @@ class SaveStates(private val root: File, private val paths: NxPaths) {
     companion object {
         const val SLOT_COUNT = NxPaths.SLOT_COUNT
 
+        /**
+         * Where [frame] was on screen, from the file [beside] it; null when that is older than the frame: a game writes the
+         * place last, so the frame has been replaced since (Device Sync brings frames alone).
+         */
+        fun placeOf(frame: File, beside: File): PicturePlace? = runCatching {
+            beside.takeIf { it.exists() && it.lastModified() >= frame.lastModified() }?.readSmallText()
+        }.getOrNull()?.let(PicturePlace::decode)
+
         /** The long side a saved screenshot is scaled down to (never up): nx-redux's largest screen, 1280x720. */
         const val THUMB_MAX_EDGE = 1280
 

@@ -1685,9 +1685,11 @@ internal class LaunchPipeline(private val host: LaunchHost) {
         val slot = saves.resumeSlot?.takeIf { saves.resumePending && it != 8 } ?: run { noCover = true; return }   // slot 8 has no screenshot in minarch's scheme
         val file = File(host.dataRoot, host.paths.thumb(slot))
         host.lifecycleScope.launch {
-            val bmp = withContext(Dispatchers.IO) { ResumeCover.decode(file) } ?: run { noCover = true; return@launch }
+            val (bmp, place) = withContext(Dispatchers.IO) {
+                ResumeCover.decode(file)?.let { it to SaveStates.placeOf(file, File(host.dataRoot, host.paths.thumbPlace(slot))) }
+            } ?: run { noCover = true; return@launch }
             if (!saves.resumePending || host.activity.isFinishing) return@launch
-            host.renderer.resumeShot = bmp.width to bmp.height
+            host.renderer.resumeShot = ResumeShot(bmp.width, bmp.height, place)
             // Where the picture is drawn, or will be; else (before the game view, or a DS / 3DS before its first frame) the pad skin's glass for the picture the screenshot holds.
             val picture = { host.renderer.thumbnailPicture() ?: host.padLayout.takeIf { it.skinShown }?.skinPlacement()?.let(::coverGlass) }
             val twoScreens = DualScreenConsole.appliesTo(tag)
