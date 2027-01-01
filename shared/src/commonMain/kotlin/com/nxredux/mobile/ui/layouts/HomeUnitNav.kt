@@ -1,6 +1,5 @@
 package com.nxredux.mobile.ui.layouts
 
-import com.nxredux.mobile.ui.components.HOME_RING_OUT
 import com.nxredux.mobile.ui.pad.NxButton
 import kotlin.math.abs
 import kotlin.math.max
@@ -80,12 +79,8 @@ internal fun homeGridStep(index: Int, shape: HomeNavShape, button: NxButton, x: 
     }
 }
 
-/** Where the grid sits on [u]: its first row's [top], and the visible room from [viewTop] to [viewBottom]. */
-data class HomeGridGeometry(val top: Float, val viewTop: Float, val viewBottom: Float)
-
-/** The tablet: the first row under the details area; the room ends the dock's margin and fade over the dock. */
+/** The tablet: the first row under the details area. */
 internal const val HOME_TV_GRID_TOP = 300f
-private const val HOME_TV_VIEW_TOP = 294f
 
 /** A tablet this tall or taller ([HomeUnits.h], dp) keeps room for a longer synopsis in its details area. */
 internal const val HOME_TV_TALL_H = 900f
@@ -100,21 +95,3 @@ internal const val HOME_TV_DETAILS_TOP = 24f
 /** The kind, the name, the line, two synopsis lines and the stats. */
 private const val HOME_TV_DETAILS_H = 224f
 private const val HOME_TV_SYNOPSIS_LINE = 18f
-
-/** A tablet tab's or game list's grid: under the details area as Home's, its room to the content area's end (no dock). */
-internal fun homeTvListGeometry(u: HomeUnits): HomeGridGeometry =
-    homeTvGridTop(u).let { top -> HomeGridGeometry(top, top - (HOME_TV_GRID_TOP - HOME_TV_VIEW_TOP), homeViewBottom(u)) }
-
-/**
- * How far the grid is scrolled up with grid [row] selected (null: the tablet's dock), in [rows] rows on [u] placed at [g]:
- * the first row rests at the top; any later one is centred in the visible room, clamped before the bottom fade.
- */
-internal fun homeGridScroll(row: Int?, rows: Int, u: HomeUnits, g: HomeGridGeometry): Float {
-    if (row == null || row <= 0) return 0f
-    val tile = u.span(2)
-    val target = g.viewTop + (g.viewBottom - g.viewTop - tile) / 2
-    return (g.top + row * (tile + u.gap) - target).coerceIn(0f, homeGridScrollEnd(rows, u, g))
-}
-
-internal fun homeGridScrollEnd(rows: Int, u: HomeUnits, g: HomeGridGeometry): Float =
-    max(0f, g.top + rows * (u.span(2) + u.gap) - u.gap - (g.viewBottom - HOME_FADE - HOME_RING_OUT))

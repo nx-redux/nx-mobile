@@ -46,7 +46,7 @@ internal const val HOME_DETAILS_H = 40f
 internal const val HOME_GRID_TOP = HOME_DETAILS_H + HOME_GAP
 
 /** The room between the name's line and the grid: the selection ring's reach and more. */
-private const val HOME_NAME_GAP = 10f
+internal const val HOME_NAME_GAP = 10f
 
 /** How far a tabbed page's body starts down the page: the top row's room ([HomeUnits.row]), none with the row dropped. */
 internal fun homeTopRowRoom(u: HomeUnits): Float = if (u.topRow) u.row else 0f
@@ -85,15 +85,6 @@ private fun homeNameFoot(u: HomeUnits): Float = homeDetailsTop(u) + homeDetailsH
 
 /** The first grid row's top: [HOME_NAME_GAP] under the name's line, room for the selection ring. */
 internal fun homeGridTop(u: HomeUnits): Float = homeNameFoot(u) + HOME_NAME_GAP
-
-/**
- * Where a tabbed page's top fade's ground starts in its body ([HomeTopFade]'s top): on the top row's foot, or with the
- * row dropped at the body's top, so nothing shows unfaded between the screen's edge and the fade.
- */
-internal fun homeTopFadeTop(u: HomeUnits): Float = if (u.topRow) homeDetailsTop(u) else 0f
-
-/** Where a grid's clip starts in a tabbed page's body: the screen's top, so rows run on under the top row as under the bottom row. */
-internal fun homeGridClipTop(u: HomeUnits): Float = if (u.topRow) -u.row else 0f
 
 /**
  * List and Minimal Home's first row's top from the page's top: right under the top row, with no name line; with the
@@ -165,10 +156,6 @@ internal fun homeViewBottom(u: HomeUnits): Float =
 
 /** Under the content with the bottom row dropped, dp: past the fade it looks as far off as the top row's words. */
 internal const val HOME_EMPTY_ROW_EDGE = 12f
-
-/** A handheld grid on [u], its visible room ending at [viewBottom]. */
-internal fun homeHandheldGeometry(u: HomeUnits, viewBottom: Float): HomeGridGeometry =
-    HomeGridGeometry(homeGridTop(u), homeNameFoot(u), viewBottom)
 
 /**
  * The TV dock's tool squares: as many as fit left of the two stats [chips] (with none, across the page); one at least,

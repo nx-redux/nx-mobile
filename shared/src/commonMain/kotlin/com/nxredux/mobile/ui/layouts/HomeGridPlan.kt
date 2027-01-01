@@ -13,6 +13,7 @@ import kotlin.math.ceil
 import kotlin.math.floor
 import kotlin.math.max
 import kotlin.math.min
+import kotlin.math.roundToInt
 
 /** The shortest fade tiles move under, dp, and the scroll from rest it comes in over. */
 private const val HOME_FADE_MIN = 36f
@@ -132,48 +133,43 @@ internal fun homePack(spans: List<HomeSpan>, cols: Int): List<HomeCell> {
 }
 
 /**
- * Home Grid laid out on [u]: its [cells], rows of [tileH] a [pitch] apart from [top], and [page] whole rows in view.
- * It scrolls by whole rows and never rests with the big tile cut; a small screen ([homeRowsPeek]) ends with its last row
- * just over the hints instead.
+ * A grid's rows on [u], [tileH] tall a [pitch] apart from [top], and how they scroll: by whole rows, [page] of them in view
+ * between [foot] (the details' foot) and [bottom] (the bottom row's or a dock's top). With [peek] only one is whole, and the
+ * grid ends with its last row just over the hints instead.
  */
-internal class HomeGridPlan(val u: HomeUnits, val cells: List<HomeCell>) {
+internal abstract class GridPlan(val u: HomeUnits) {
     val tileH: Float = u.span(2)
     val pitch: Float = tileH + u.gap
-    val rows: Int = cells.maxOfOrNull { it.row + it.rows } ?: 0
-    private val heroRows: Int = cells.firstOrNull()?.rows ?: 1
-    val foot: Float = homeGridFoot(u)
-    val bottom: Float = homeGridBottom(u)
-    private val peek = homeRowsPeek(u)
-    private val high = u.face == HomeFace.HANDHELD && upright(u.w, u.h)
-    val page: Int = if (peek) 1 else run {
-        val sky = if (upright(u.w, u.h)) HOME_SKY_UPRIGHT else HOME_SKY
-        max(HOME_PAGE_ROWS, floor((homeSizingRoom(u) - 2 * sky + u.gap) / pitch + ROUNDING).toInt())
-    }
+    abstract val rows: Int
+    abstract val foot: Float
+    abstract val bottom: Float
+    abstract val peek: Boolean
+    abstract val page: Int
+    abstract val top: Float
+    /** How far the grid scrolls, dp. */
+    abstract val scrollEnd: Float
+    /** The rows the first tile takes: no scroll rests inside it. */
+    protected open val heroRows: Int get() = 1
+    /** A tablet's details over the grid, black behind them, and its dock under it. */
+    protected abstract val details: Boolean
+    protected abstract val dock: Boolean
 
-    /** [c]'s height: Browse all games on a row of its own is a bar. */
-    fun height(c: HomeCell): Float = when {
-        c.rows > 1 -> c.rows * pitch - u.gap
-        c.row > 0 && c.col == 0 && c.units == u.cols -> if (high) HOME_BROWSE_CARD_H else HOME_BROWSE_BAR_H
-        else -> tileH
-    }
-
-    private val blockH: Float =
-        if (rows > page) page * pitch - u.gap else cells.maxOfOrNull { it.row * pitch + height(it) } ?: 0f
-    val top: Float = foot + if (peek) HOME_SMALL_SKY else max(HOME_RING_OUT + 1f, (bottom - foot - blockH) * if (high) HOME_BLOCK_AT_UPRIGHT else HOME_BLOCK_AT)
     /** The foot of the rows in view. */
-    val blockEnd: Float = top + min(page, rows) * pitch - u.gap
+    val blockEnd: Float get() = top + min(page, rows) * pitch - u.gap
+    /** How far over the body the grid is drawn: to the screen's top, under a top row. */
+    val lift: Float = homeTopRowRoom(u)
+    /** The grid's end: the screen's, or a dock's margin. */
+    val end: Float get() = if (dock) bottom - HOME_STRIP_MARGIN else u.h
+
+    open fun height(c: HomeCell): Float = c.rows * pitch - u.gap
 
     fun y(c: HomeCell): Float = top + c.row * pitch
 
     /** The nearest row the grid can rest at: never one inside the big tile. */
-    private fun rest(row: Int, down: Boolean): Int = if (row in 1 until heroRows) (if (down) heroRows else 0) else row
+    protected fun rest(row: Int, down: Boolean): Int = if (row in 1 until heroRows) (if (down) heroRows else 0) else row
 
-    private val contentEnd: Float = cells.maxOfOrNull { y(it) + height(it) } ?: top
-    /** How far the grid scrolls, dp. */
-    val scrollEnd: Float =
-        if (peek) max(0f, contentEnd - (bottom - HOME_STRIP_MARGIN)) else if (rows <= page) 0f else rest(rows - page, down = true) * pitch
-    /** The row at the top with the grid scrolled to its end: on a small screen partly under the name. */
-    val lastTop: Int = ceil(scrollEnd / pitch - ROUNDING).toInt()
+    /** The row at the top with the grid scrolled to its end: with [peek] partly under the name. */
+    val lastTop: Int get() = ceil(scrollEnd / pitch - ROUNDING).toInt()
 
     /** The scroll that rests with [row] at the top. */
     fun offset(row: Int): Float = min(row * pitch, scrollEnd)
@@ -191,10 +187,15 @@ internal class HomeGridPlan(val u: HomeUnits, val cells: List<HomeCell>) {
         return to.coerceIn(0, lastTop)
     }
 
-    /** The row a drag let go at [scroll] dp rests at. */
-    fun nearestTop(scroll: Float): Int = (0..lastTop).filter { it == rest(it, down = true) }.minBy { abs(offset(it) - scroll) }
+    /** The row a drag let go at [scroll] dp rests at: the nearer of the two round it. */
+    fun nearestTop(scroll: Float): Int {
+        val row = floor(scroll / pitch).toInt()
+        val over = rest(row.coerceIn(0, lastTop), down = false)
+        val under = rest((row + 1).coerceIn(0, lastTop), down = true)
+        return if (abs(offset(under) - scroll) < abs(offset(over) - scroll)) under else over
+    }
 
-    /** How strong [bottomFade] is at [scroll]: whole, but on a small screen, where it lies over the last row, gone with the last rows. */
+    /** How strong [bottomFade] is at [scroll]: whole, but with [peek], where it lies over the last row, gone with the last rows. */
     fun bottomShown(scroll: Float): Float =
         if (peek) ((scrollEnd - scroll) / if (scrollEnd > 0f) min(pitch, scrollEnd) else HOME_PULL_GIVE).coerceIn(0f, 1f) else 1f
 
@@ -208,29 +209,93 @@ internal class HomeGridPlan(val u: HomeUnits, val cells: List<HomeCell>) {
         return HOME_NEXT_ROW_ALPHA * (max(above, below) / (height(c) + u.gap)).coerceIn(0f, 1f)
     }
 
-    private val rests: List<Float> = (0..lastTop).filter { it == rest(it, down = true) }.map(::offset)
-
     /**
      * How far, dp, a fade with [room] of its own reaches into the page at [scroll]: enough for [HOME_FADE_MIN] in all while
-     * the grid moves, or tiles would run into an edge under the name; nothing at rest, where it would shade the first row.
+     * the grid moves, or tiles would run into an edge under the name or, with rows down to the hints, over those; nothing at rest, where it would shade the first row.
      */
     private fun reach(room: Float, scroll: Float): Float =
-        (HOME_FADE_MIN - room).coerceAtLeast(0f) * (rests.minOf { abs(it - scroll) } / HOME_FADE_REACH_OVER).coerceAtMost(1f)
+        (HOME_FADE_MIN - room).coerceAtLeast(0f) * (cut(scroll) / HOME_FADE_REACH_OVER).coerceAtMost(1f)
+
+    /** How far, dp, [scroll] is from where no row is cut. */
+    protected open fun cut(scroll: Float): Float = abs(offset(nearestTop(scroll)) - scroll)
 
     /** The black over the rows above the page, on top of their [dim]: (dp, alpha) from the screen's top to the first of them. */
     fun topFade(scroll: Float): List<Pair<Float, Float>> = max(foot, top - u.gap).let { it + reach(it - foot, scroll) }.let { end ->
-        if (u.face == HomeFace.TV) listOf(0f to 1f, foot to 1f, end to 0f)
-        else listOf(0f to 1f, u.edge to overDim(HOME_EDGE_ALPHA), foot to overDim(MENU_TOP_ROW_ALPHA), end to 0f)
+        if (details) listOf(-lift to 1f, foot to 1f, end to 0f)
+        else listOf(-lift to 1f, u.edge - lift to overDim(HOME_EDGE_ALPHA), foot to overDim(MENU_TOP_ROW_ALPHA), end to 0f)
     }
 
-    /** The same over the rows below the page, to the screen's foot (a tablet: its dock). */
+    /** The same over the rows below the page, to the screen's foot (over a dock: its margin). */
     fun bottomFade(scroll: Float): List<Pair<Float, Float>> =
         if (peek) listOf(bottom - HOME_SMALL_FADE to 0f, bottom to HOME_EDGE_ALPHA, u.h to 1f)
-        else if (u.face == HomeFace.TV) (bottom - HOME_STRIP_MARGIN).let { end -> listOf(blockEnd + u.gap - reach(end - blockEnd - u.gap, scroll) to 0f, end to 1f, u.h to 1f) }
-        else listOf(blockEnd + u.gap - reach(u.h - blockEnd - u.gap, scroll) to 0f, bottom to overDim(MENU_TOP_ROW_ALPHA), u.h - u.edge to overDim(HOME_EDGE_ALPHA), u.h to 1f)
+        else if (dock) listOf(blockEnd + u.gap - reach(end - blockEnd - u.gap, scroll) to 0f, end to 1f, u.h to 1f)
+        else listOf((blockEnd + u.gap).let { it - reach((if (it < bottom) u.h else bottom) - it, scroll) } to 0f, bottom to overDim(MENU_TOP_ROW_ALPHA), u.h - u.edge to overDim(HOME_EDGE_ALPHA), u.h to 1f)
 }
 
-/** The alpha that over a tile out of the page ([HomeGridPlan.dim]) comes to [alpha] in all. */
+/** Home Grid laid out on [u]: its [cells]. It never rests with the big tile cut. */
+internal class HomeGridPlan(u: HomeUnits, val cells: List<HomeCell>) : GridPlan(u) {
+    override val rows: Int = cells.maxOfOrNull { it.row + it.rows } ?: 0
+    override val heroRows: Int = cells.firstOrNull()?.rows ?: 1
+    override val foot: Float = homeGridFoot(u)
+    override val bottom: Float = homeGridBottom(u)
+    override val peek: Boolean = homeRowsPeek(u)
+    override val details: Boolean get() = u.face == HomeFace.TV
+    override val dock: Boolean get() = u.face == HomeFace.TV
+    private val high = u.face == HomeFace.HANDHELD && upright(u.w, u.h)
+    override val page: Int = if (peek) 1 else run {
+        val sky = if (upright(u.w, u.h)) HOME_SKY_UPRIGHT else HOME_SKY
+        max(HOME_PAGE_ROWS, floor((homeSizingRoom(u) - 2 * sky + u.gap) / pitch + ROUNDING).toInt())
+    }
+
+    /** [c]'s height: Browse all games on a row of its own is a bar. */
+    override fun height(c: HomeCell): Float = when {
+        c.rows > 1 -> super.height(c)
+        c.row > 0 && c.col == 0 && c.units == u.cols -> if (high) HOME_BROWSE_CARD_H else HOME_BROWSE_BAR_H
+        else -> tileH
+    }
+
+    private val blockH: Float =
+        if (rows > page) page * pitch - u.gap else cells.maxOfOrNull { it.row * pitch + height(it) } ?: 0f
+    override val top: Float = foot + if (peek) HOME_SMALL_SKY else max(HOME_RING_OUT + 1f, (bottom - foot - blockH) * if (high) HOME_BLOCK_AT_UPRIGHT else HOME_BLOCK_AT)
+    override val scrollEnd: Float =
+        if (peek) max(0f, (cells.maxOfOrNull { y(it) + height(it) } ?: top) - (bottom - HOME_STRIP_MARGIN))
+        else if (rows <= page) 0f else rest(rows - page, down = true) * pitch
+}
+
+/**
+ * A game list's or a tab's grid on [u]: [rows] of like tiles, as many whole ones in view as fit. They start under the
+ * name, [HOME_SKY] at most, and the next row shows in what is left at the foot; [centred] (Apps) sets rows that all fit in
+ * the middle. [details]: a tablet's over a game list.
+ */
+internal class ListGridPlan(u: HomeUnits, override val rows: Int, override val details: Boolean = false, centred: Boolean = false) : GridPlan(u) {
+    override val foot: Float = if (details) homeTvGridTop(u) - HOME_RING_OUT - 1f else homeDetailsTop(u) + homeDetailsHeight(u)
+    override val bottom: Float = homeViewBottom(u)
+    override val dock: Boolean get() = false
+    private val fit: Int = floor((bottom + LIST_FOOT_OVER - foot - HOME_RING_OUT - 1f + u.gap) / pitch + ROUNDING).toInt()
+    override val page: Int = max(1, fit)
+    override val peek: Boolean = fit < 2 && rows > 1
+    private val spare: Float = bottom - foot - (min(page, rows) * pitch - u.gap)
+    override val top: Float = foot + when {
+        peek -> HOME_SMALL_SKY
+        centred && rows <= page -> spare / 2
+        // Tight rows keep their distance from the name first: the next row shows under the hints anyway.
+        else -> (spare / 2).coerceIn(min(HOME_NAME_GAP, spare), HOME_SKY)
+    }.coerceAtLeast(HOME_RING_OUT + 1f)
+    override val scrollEnd: Float =
+        if (peek) max(0f, top + rows * pitch - u.gap - (bottom - HOME_STRIP_MARGIN)) else max(0, rows - page) * pitch
+
+    /** With [peek] the last rest cuts a large tile under the name, as a moving grid does. */
+    override fun cut(scroll: Float): Float = if (peek) abs((scroll / pitch).roundToInt() * pitch - scroll) else super.cut(scroll)
+
+    /** The rows drawn at [scroll]: those in view and one more each way. */
+    fun rowsShown(scroll: Float): IntRange {
+        val first = floor((scroll - top - tileH - lift) / pitch).toInt()
+        val last = floor((scroll + end - top) / pitch).toInt() + 1
+        return first.coerceAtLeast(0)..last.coerceAtMost(rows - 1)
+    }
+}
+
+/** The alpha that over a tile out of the page ([GridPlan.dim]) comes to [alpha] in all. */
 private fun overDim(alpha: Float): Float = 1f - (1f - alpha) / (1f - HOME_NEXT_ROW_ALPHA)
 
 /**
@@ -256,6 +321,8 @@ internal fun homePullVelocity(from: Float, rest: Float, velocity: Float): Float 
 /** The pull's spring's frequency, rad/s: its stiffness is the square. */
 internal const val HOME_PULL_OMEGA = 20f
 
+/** How far a list's last row in view may stand over the hints' row, whose words sit lower: else a hair too little room costs a whole row. */
+private const val LIST_FOOT_OVER = 8f
 /** Float slack in a room cut to hold exactly a number of rows. */
 private const val ROUNDING = 0.01f
 /** The black over a row out of the page, and in all at the screen's frame. */

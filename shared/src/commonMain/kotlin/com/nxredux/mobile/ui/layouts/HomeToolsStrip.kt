@@ -1,23 +1,15 @@
 package com.nxredux.mobile.ui.layouts
 
-import kotlin.math.roundToInt
-import androidx.compose.ui.unit.IntOffset
-import androidx.compose.ui.layout.positionInWindow
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.runtime.mutableFloatStateOf
-import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
-import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
@@ -28,19 +20,15 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.drawWithCache
 import com.nxredux.mobile.ui.HomeMonthCell
 import com.nxredux.mobile.ui.HomeStats
 import com.nxredux.mobile.ui.HomeView
-import com.nxredux.mobile.ui.MENU_TOP_ROW_ALPHA
 import com.nxredux.mobile.ui.MainRow
 import com.nxredux.mobile.ui.components.LocalNxTapOpens
 import com.nxredux.mobile.ui.components.ToolIcon
-import com.nxredux.mobile.ui.components.ditheredVerticalGradient
 import com.nxredux.mobile.ui.components.nxTap
 import com.nxredux.mobile.ui.components.nxTileFrame
 import com.nxredux.mobile.ui.components.rememberAppIcon
-import com.nxredux.mobile.ui.components.smoothFadeStops
 import com.nxredux.mobile.ui.consolesLabel
 import com.nxredux.mobile.ui.games.HomeActionGlyph
 import com.nxredux.mobile.ui.games.groupedGames
@@ -108,55 +96,6 @@ private const val TOOL_GLYPH_SHARE = 0.43f
 /** [content] with whether row [i] is selected, read in this scope only, so a step recomposes the two squares it touches. */
 @Composable
 internal fun HomeLitSquare(i: Int, selection: () -> Int, content: @Composable (Boolean) -> Unit) = content(selection() == i)
-
-/**
- * The content area's end over [bottom] (the view's end): with [fade], the content fading over its last 20 dp into
- * the bottom row's ground, black at [MENU_TOP_ROW_ALPHA] as the top row's, which then runs to the body's end.
- */
-@Composable
-internal fun HomeBottomFade(bottom: Float, modifier: Modifier = Modifier, fade: Boolean = true) {
-    val row = LocalNxColors.current.background.copy(alpha = rowGroundAlpha())   // role: the top and bottom rows' ground
-    Column(modifier.fillMaxSize()) {
-        Box(Modifier.fillMaxWidth().height((bottom - if (fade) HOME_FADE else 0f).coerceAtLeast(0f).dp))
-        // role: the scroll fade's clear end
-        if (fade) Box(Modifier.fillMaxWidth().height(HOME_FADE.dp).drawWithCache { onDrawBehind(ditheredVerticalGradient(smoothFadeStops(row, 0f, row.alpha), 0f, size.height)) })
-        Box(Modifier.fillMaxWidth().weight(1f).background(row))
-    }
-}
-
-/**
- * The bottom row's ground under Home's content area: the content's 20 dp fade ([fade]: only with more of it below) and
- * the row's [MENU_TOP_ROW_ALPHA] black. A dropped row leaves only the screen's [HOME_EMPTY_ROW_EDGE].
- */
-@Composable
-internal fun HomeBottomBand(u: HomeUnits, fade: Boolean = true) {
-    HomeBottomFade(homeViewBottom(u), fade = fade)
-}
-
-/**
- * The top block's band once the grid scrolls: from [top] (the top row's foot, where its own ground ends; above the
- * body's top where the row is shorter than the body's room) the rows' ground, black at [MENU_TOP_ROW_ALPHA] as the top row's, to [viewTop], then
- * the 20 dp fade from it to clear. Under a top row it starts on the pixel the row's ground reports as its foot, so the
- * two neither leave a seam nor overlap. [solid]: a tablet's details stand on it, so no picture shows through.
- */
-@Composable
-internal fun HomeTopFade(viewTop: Float, modifier: Modifier = Modifier, top: Float = 0f, solid: Boolean = false) {
-    val row = LocalNxColors.current.background.copy(alpha = if (solid) 1f else rowGroundAlpha())   // role: the top and bottom rows' ground
-    val edges = LocalRowEdges.current
-    var bodyTop by remember { mutableFloatStateOf(Float.NaN) }
-    Box(modifier.fillMaxWidth().onGloballyPositioned { bodyTop = it.positionInWindow().y }) {
-        Column(
-            Modifier.fillMaxWidth().offset {
-                val foot = edges.topRowFoot - bodyTop
-                IntOffset(0, if (top != 0f && foot.isFinite()) foot.roundToInt() else top.dp.roundToPx())
-            },
-        ) {
-            Box(Modifier.fillMaxWidth().height((viewTop - top).coerceAtLeast(0f).dp).background(row))
-            // role: the scroll fade's clear end
-            Box(Modifier.fillMaxWidth().height(HOME_FADE.dp).drawWithCache { onDrawBehind(ditheredVerticalGradient(smoothFadeStops(row, row.alpha, 0f), 0f, size.height)) })
-        }
-    }
-}
 
 /** A day not played this month: plainly there, a step over a day to come and under the least-played day. */
 internal const val MONTH_IDLE = 0.1f

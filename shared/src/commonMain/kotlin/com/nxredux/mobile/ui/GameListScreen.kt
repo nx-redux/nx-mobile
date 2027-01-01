@@ -23,7 +23,7 @@ import com.nxredux.mobile.ui.components.launcherTopActions
 import com.nxredux.mobile.ui.components.menuTitleStyle
 import com.nxredux.mobile.ui.components.nxPageInset
 import com.nxredux.mobile.ui.games.LocalCaptionTap
-import com.nxredux.mobile.ui.layouts.CarouselGrounds
+import com.nxredux.mobile.ui.layouts.CarouselVignettes
 import com.nxredux.mobile.ui.layouts.FramedListScreen
 import com.nxredux.mobile.ui.layouts.FramedMinimalScreen
 import com.nxredux.mobile.ui.layouts.GameCaption
@@ -313,10 +313,9 @@ internal fun GameListFrame(
                         val cardArt = style == MenuStyle.CAROUSEL
                         val tiles = if (cardArt) remember(dataKey) { gridTiles() } else emptyList()
                         val games = if (!cardArt) remember(dataKey) { backdropGames() } else emptyList()
-                        val count = if (cardArt) tiles.size else games.size
                         val captionLine = headerInfo ?: { gameListHeaderLine(info()) }
                         val vertical = orientation == MenuOrientation.VERTICAL
-                        FramedRow(consoleOver(tabbed, titleOf, gameTitle.console), synopsis, chrome.toggles.games.description, captionLayoutInfo, gameNameShown, gameCaptionEmpty(tabbed, gameTitle, chrome.toggles.games), tablet, entryAt, vertical, selectedIndex, count) { m ->
+                        FramedRow(consoleOver(tabbed, titleOf, gameTitle.console), synopsis, chrome.toggles.games.description, captionLayoutInfo, gameNameShown, gameCaptionEmpty(tabbed, gameTitle, chrome.toggles.games), tablet, entryAt, vertical, selectedIndex) { m ->
                             GameCarouselRow(
                                 cardArt = cardArt,
                                 vertical = vertical,
@@ -425,7 +424,7 @@ internal fun Modifier.bottomRowRoom(room: Dp?): Modifier = layout { m, c ->
 private fun ColumnScope.FramedRow(
     over: (() -> String?)?, synopsis: () -> String?, synopsisShown: Boolean, layoutInfo: (() -> List<InfoLine>)?, nameShown: Boolean,
     empty: Boolean, tablet: TabletGameFacts?, entryAt: (Int) -> Listed?,
-    vertical: Boolean, index: () -> Int, count: Int, body: @Composable (Modifier) -> Unit,
+    vertical: Boolean, index: () -> Int, body: @Composable (Modifier) -> Unit,
 ) {
     BoxWithConstraints(Modifier.weight(1f)) {
         val frame = homeFrameHere(squareIsPortrait = true) ?: return@BoxWithConstraints
@@ -437,7 +436,7 @@ private fun ColumnScope.FramedRow(
         ) {
             body(if (tv) tvCarouselBox(u, hasDock = false) else carouselBox(u))
         }
-        CarouselGrounds(u, vertical && !tv, index, count)
+        CarouselVignettes(u, under = vertical && !tv)
         if (tv) entryAt(index())?.let { TabletGameDetails(it, tablet, u) }
     }
 }

@@ -63,13 +63,11 @@ import com.nxredux.mobile.ui.layouts.LayoutToggles
 import com.nxredux.mobile.ui.layouts.LocalDualMenu
 import com.nxredux.mobile.ui.layouts.LocalLauncherChrome
 import com.nxredux.mobile.ui.layouts.LocalMinimalPage
-import com.nxredux.mobile.ui.layouts.LocalRowEdges
 import com.nxredux.mobile.ui.layouts.LocalUnselectedArt
 import com.nxredux.mobile.ui.layouts.MinimalMorph
 import com.nxredux.mobile.ui.layouts.MinimalPage
 import com.nxredux.mobile.ui.layouts.NxAmbientBackdrop
 import com.nxredux.mobile.ui.layouts.NxBackdropPicture
-import com.nxredux.mobile.ui.layouts.RowEdges
 import com.nxredux.mobile.ui.layouts.TabletGameFacts
 import com.nxredux.mobile.ui.layouts.backdropPictureDelayMs
 import com.nxredux.mobile.ui.layouts.backdropPictureTarget
@@ -485,9 +483,7 @@ internal fun MenuLocals(state: AppState, look: MenuLook, footer: FooterMode, tou
     val entry by state.textEntry.collectAsState()
     val nx = state.nxKeyboard
     val keyboard = remember(entry, nx) { PromptKeyboard(entry, state::keyboardTapField, state::promptAnswer, state::keyboardToggleReveal, state.textEntryConfirmLabel, nx) }
-    val rowEdges = remember { RowEdges() }
     CompositionLocalProvider(
-        LocalRowEdges provides rowEdges,
         LocalPromptKeyboard provides keyboard,
         LocalFooterMode provides footer, LocalLauncherChrome provides chrome, LocalHasTouchscreen provides touchscreen,
         LocalControllerConnected provides controller,

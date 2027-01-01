@@ -32,16 +32,12 @@ import com.nxredux.mobile.ui.gridLandscapeArt
 import com.nxredux.mobile.ui.placeLabel
 import com.nxredux.mobile.ui.theme.LocalNxColors
 import com.nxredux.mobile.ui.theme.LocalNxFont
-import com.nxredux.mobile.ui.theme.NxMotion
 import com.nxredux.mobile.ui.theme.NxTextSizes
 import com.nxredux.mobile.ui.theme.nxSelectionBlockFacts
 import com.nxredux.mobile.ui.topscreen.breakAfterHyphens
 import com.nxredux.mobile.ui.topscreen.firstParagraph
 import com.nxredux.mobile.ui.topscreen.synopsisOf
 import kotlin.math.max
-import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.rememberSplineBasedDecay
-import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
@@ -49,7 +45,6 @@ import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.size
@@ -62,22 +57,16 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.layout.ContentScale
 import coil3.compose.AsyncImage
 import coil3.compose.AsyncImagePainter
-import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.input.pointer.util.VelocityTracker
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlin.math.floor
-import kotlinx.coroutines.launch
 
 internal fun gamesGridTileUnits(art: GridArt): Int = if (art == GridArt.LANDSCAPE) 4 else 2
 
@@ -98,14 +87,6 @@ internal fun gamesGridUnits(u: HomeUnits, art: GridArt): HomeUnits {
     return u.copy(cols = cols, unit = (u.span(u.cols) - (cols - 1) * u.gap) / cols)
 }
 
-/** Visible row range plus one overscan row on each side so large libraries compose only nearby tiles. */
-internal fun gamesGridRowsShown(scroll: Float, rows: Int, g: HomeGridGeometry, tileH: Float, pitch: Float): IntRange {
-    if (rows <= 0) return IntRange.EMPTY
-    val first = floor((scroll - g.top - tileH) / pitch).toInt()
-    val last = floor((scroll + g.viewBottom - g.top) / pitch).toInt() + 1
-    return first.coerceAtLeast(0)..last.coerceAtMost(rows - 1)
-}
-
 @Composable
 internal fun GamesGridScreen(
     entries: List<Listed>, selection: () -> Int, onSelect: (Int) -> Unit, onOpen: (Int) -> Unit, onLongPress: ((Int) -> Unit)?,
@@ -123,15 +104,12 @@ internal fun GamesGridScreen(
         val u = remember(home, art) { gamesGridUnits(home, art) }
         LaunchedEffect(u.cols, layoutKey, onColumns, art) { onColumns(gamesGridColumns(u.cols, art)) }
         val tv = tablet != null && u.face == HomeFace.TV
-        val g = remember(u, tv) {
-            if (tv) homeTvListGeometry(u)
-            else homeHandheldGeometry(u, homeViewBottom(u))
-        }
         val across = gamesGridColumns(u.cols, art)
         val portrait = frame.portrait
         val mode = LocalUnselectedArt.current
+        val plan = remember(u, tv, entries.size, across) { ListGridPlan(u, gridRows(entries.size, across), details = tv) }
         UnitTileGrid(
-            entries.size, across, gamesGridTileUnits(art), u, g, selection, onSelect, onOpen, onLongPress, layoutKey,
+            plan, entries.size, across, gamesGridTileUnits(art), selection, onSelect, onOpen, onLongPress, layoutKey,
             itemKey = { entries[it].game.path },
         ) { i, lit, focused, at ->
             val entry = entries[i]
@@ -177,10 +155,8 @@ internal fun TabGridScreen(
         val units = gamesGridTileUnits(if (square) GridArt.SQUARE else GridArt.LANDSCAPE)
         val across = (u.cols / units).coerceAtLeast(1)
         LaunchedEffect(across, layoutKey, onColumns) { onColumns(across) }
-        val g = remember(u, square, tiles.size, across) {
-            homeHandheldGeometry(u, homeViewBottom(u)).let { if (square) toolsCentred(it, u, tiles.size, across) else it }
-        }
-        UnitTileGrid(tiles.size, across, units, u, g, selection, onSelect, onOpen, onLongPress, layoutKey, itemKey = { it }) { i, lit, focused, at ->
+        val plan = remember(u, square, tiles.size, across) { ListGridPlan(u, gridRows(tiles.size, across), centred = square) }
+        UnitTileGrid(plan, tiles.size, across, units, selection, onSelect, onOpen, onLongPress, layoutKey, itemKey = { it }) { i, lit, focused, at ->
             MenuMarkCell(tiles[i], lit, u.span(units), u.span(2), at, focused)
         }
         if (u.nameLine) TabGridNameLine(tiles, selection, u, titleShown)
@@ -192,8 +168,7 @@ internal fun toolsGridUnits(home: HomeUnits, count: Int): HomeUnits {
     val room = home.w - home.insetStart - home.insetEnd
     val g = gridFixedTools(home.w, home.h, home.insetStart, home.insetEnd, TOOLS_TAB_TILE)
     val tile = TOOLS_TAB_TILE
-    val geometry = homeHandheldGeometry(home, homeViewBottom(home))
-    val rowsFit = toolsRowsFit(geometry.viewBottom - geometry.top, tile)
+    val rowsFit = toolsRowsFit(homeViewBottom(home) - homeGridTop(home), tile)
     val columns = toolsColumns(count, g.columns, rowsFit)
     val blockW = columns * tile + (columns - 1) * TOOL_APPS_GAP
     val start = home.insetStart + (room - blockW) / 2
@@ -205,16 +180,6 @@ internal fun toolsRowsFit(room: Float, tile: Float): Int =
 
 /** Bottom fade plus selection ring overhang: rows ending above this avoid clipping or spurious scrolling. */
 private val TOOLS_FADE_ROOM = HOME_FADE + HOME_RING_OUT
-
-internal fun toolsCentred(g: HomeGridGeometry, u: HomeUnits, count: Int, across: Int): HomeGridGeometry {
-    val rows = (count + across - 1) / across.coerceAtLeast(1)
-    if (rows <= 0) return g
-    val blockH = rows * u.span(2) + (rows - 1) * u.gap
-    val room = g.viewBottom - g.top
-    if (blockH >= room) return g
-    val top = minOf(g.top + (room - blockH) / 2, g.viewBottom - TOOLS_FADE_ROOM - blockH)
-    return g.copy(top = maxOf(g.top, top))
-}
 
 internal fun tabGridNameLineShown(shown: TitleShown): Boolean = shown.name || shown.count
 
@@ -233,83 +198,30 @@ private fun TabGridNameLine(tiles: List<GridTile>, selection: () -> Int, u: Home
     }
 }
 
-/**
- * Shared scroll/drag/fling viewport and edge fades for unit grids (Home, Games, and main-menu tabs). [selected], the
- * selection's index: a step within [focusRow] brings the row back after a drag took it out of view.
- */
-@Composable
-internal fun UnitGridViewport(
-    gridRows: Int, u: HomeUnits, g: HomeGridGeometry, focusRow: Int?, selected: () -> Int, layoutKey: Any?,
-    clipTop: Float = homeGridClipTop(u),
-    clipHeight: Float = g.viewBottom,
-    topFadeTop: Float = homeTopFadeTop(u),
-    solidTop: Boolean = false,
-    bottomFade: @Composable (more: Boolean) -> Unit = { HomeBottomFade(g.viewBottom, fade = it) },
-    content: @Composable (scrollDp: () -> Float) -> Unit,
-) {
-    val scroll = remember(layoutKey) { Animatable(0f) }
-    val maxScroll = homeGridScrollEnd(gridRows, u, g)
-    val at by remember(selected) { derivedStateOf { selected() } }
-    LaunchedEffect(focusRow, at, u, gridRows, scroll) {
-        val row = focusRow ?: return@LaunchedEffect
-        val to = homeGridScroll(row, gridRows, u, g)
-        if (to != scroll.value) scroll.animateTo(to, NxMotion.follow())
-    }
-    val scope = rememberCoroutineScope()
-    val decay = rememberSplineBasedDecay<Float>()
-    val maxNow by rememberUpdatedState(maxScroll)
-    val drag = Modifier.pointerInput(scroll) {
-        val tracker = VelocityTracker()
-        detectVerticalDragGestures(
-            onDragStart = { tracker.resetTracking(); scope.launch { scroll.stop() } },
-            onDragEnd = {
-                val v = -tracker.calculateVelocity().y / density
-                scope.launch {
-                    scroll.updateBounds(0f, maxNow)
-                    try { scroll.animateDecay(v, decay) } finally { scroll.updateBounds(null, null) }
-                }
-            },
-        ) { change, dy ->
-            change.consume(); tracker.addPosition(change.uptimeMillis, change.position)
-            scope.launch { scroll.snapTo((scroll.value - dy / density).coerceIn(0f, maxNow)) }
-        }
-    }
+private fun gridRows(count: Int, across: Int): Int = (count + across - 1) / across.coerceAtLeast(1)
 
-    Box(Modifier.fillMaxWidth().height(clipHeight.dp).liftedBy((-clipTop).dp).clipToBounds().then(drag)) {
-        Box(Modifier.fillMaxSize().graphicsLayer { translationY = (-scroll.value - clipTop).dp.toPx() }) {
-            content { scroll.value }
-        }
-    }
-    val scrolled by remember(scroll) { derivedStateOf { scroll.value > 0.5f } }
-    val more by remember(scroll, maxScroll) { derivedStateOf { scroll.value < maxScroll - 0.5f } }
-    if (scrolled) HomeTopFade(g.viewTop, top = topFadeTop, solid = solidTop)
-    bottomFade(more)
-}
-
+/** A list's grid: [count] tiles, [units] wide, [across] to a row, those near the page alone composed. */
 @Composable
 internal fun UnitTileGrid(
-    count: Int, across: Int, units: Int, u: HomeUnits, g: HomeGridGeometry, selection: () -> Int,
+    plan: ListGridPlan, count: Int, across: Int, units: Int, selection: () -> Int,
     onSelect: (Int) -> Unit, onOpen: (Int) -> Unit, onLongPress: ((Int) -> Unit)?, layoutKey: Any?,
     itemKey: (Int) -> Any, tile: @Composable (i: Int, lit: Boolean, focused: Boolean, at: Modifier) -> Unit,
 ) {
+    val u = plan.u
     val latest = rememberUpdatedState(selection)
     val selected = remember { { latest.value() } }
-    val gridRows = (count + across - 1) / across
-    val tileH = u.span(2)
-    val pitch = tileH + u.gap
-    val focusRow by remember(across) { derivedStateOf { selected().takeIf { it >= 0 }?.let { it / across } } }
+    val cell = remember(across, units) { { i: Int -> HomeCell(i, i % across * units, i / across, units) } }
+    val focus by remember(cell) { derivedStateOf { selected().takeIf { it >= 0 }?.let(cell) } }
+    val focusRow by remember(cell) { derivedStateOf { focus?.row } }
 
-    UnitGridViewport(gridRows, u, g, focusRow, selected, layoutKey) { scrollDp ->
-        val shown by remember(gridRows, g, tileH, pitch) { derivedStateOf { gamesGridRowsShown(scrollDp(), gridRows, g, tileH, pitch) } }
-        for (r in shown) for (k in 0 until across) {
-            val i = r * across + k
-            if (i >= count) break
-            key(itemKey(i)) {
-                val at = Modifier.offset(u.x(k * units).dp, (g.top + r * pitch).dp).size(u.span(units).dp, tileH.dp)
-                    .homeTaps(i, selected, onSelect, onOpen, onLongPress)
-                val lit by remember(i) { derivedStateOf { selected() == i } }
-                tile(i, lit, focusRow == r, at)
-            }
+    GridPlanViewport(plan, { focus }, selected, layoutKey) { dimmed, scrolled ->
+        val shown by remember(plan, layoutKey) { derivedStateOf { plan.rowsShown(scrolled()) } }
+        for (i in shown.first * across until minOf(count, (shown.last + 1) * across)) key(itemKey(i)) {
+            val c = cell(i)
+            val at = Modifier.offset(u.x(c.col).dp, plan.y(c).dp).size(u.span(units).dp, plan.tileH.dp).then(dimmed(c))
+                .homeTaps(i, selected, onSelect, onOpen, onLongPress)
+            val lit by remember(i) { derivedStateOf { selected() == i } }
+            tile(i, lit, focusRow == c.row, at)
         }
     }
 }

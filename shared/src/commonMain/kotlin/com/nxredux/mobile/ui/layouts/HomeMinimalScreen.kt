@@ -28,7 +28,6 @@ internal fun HomeMinimalScreen(
     HomePageShell(rows, selection, view, onSelect, onOpen, onLongPress, onLayout, modifier, layoutKey) { ctx ->
         val u = ctx.u
         val tv = ctx.tv
-        var more by remember { mutableStateOf(false to false) }
         val names = remember(ctx.items, badges) { homeListRows(ctx.items, badges) }
         val bottom = if (tv) u.h - homeDockTop(u) + HOME_STRIP_MARGIN else 0f
         if (tv) MinimalScreen(
@@ -36,14 +35,10 @@ internal fun HomeMinimalScreen(
             Modifier.fillMaxSize().padding(bottom = bottom.dp).zIndex(-1f), top = iconsRoom.value,
             toBoxBottom = true, leaving = leaving, sizeRoomBelow = bottom.dp,
             lit = { selection() in names.indices },
-        ) else {
-            HomeNamesFade(u, { more }) {
-                FramedMinimal(
-                    u, names, ctx.parkedSelection, onSelect, onOpen, onLongPress, onHint, selected,
-                    leaving = leaving, lit = { selection() in names.indices },
-                ) { more = it }
-            }
-        }
+        ) else FramedMinimal(
+            u, names, ctx.parkedSelection, onSelect, onOpen, onLongPress, onHint, selected,
+            leaving = leaving, lit = { selection() in names.indices },
+        )
     }
 }
 
@@ -52,13 +47,17 @@ internal fun FramedMinimal(
     u: HomeUnits, names: List<NxRow>, selection: () -> Int, onSelect: (Int) -> Unit, onOpen: (Int) -> Unit, onLongPress: ((Int) -> Unit)?,
     onHint: ((NxButton) -> Unit)?, selected: MinimalSelected, layoutKey: Any? = null, leaving: Boolean = false,
     lit: () -> Boolean = { true }, onSwipeSelect: ((Int) -> Unit)? = null, tapOpens: ((Int) -> Boolean)? = null,
-    onPageRows: ((Int) -> Unit)? = null, onMore: (Pair<Boolean, Boolean>) -> Unit,
-) = MinimalScreen(
-    names, selection, emptyList(), onSelect, onOpen, onLongPress, onHint, selected,
-    Modifier.fillMaxSize().padding(bottom = (u.h - homeViewBottom(u)).dp).liftedBy(homeTopRowRoom(u).dp).zIndex(-1f), top = homeUntitledTop(u),
-    toBoxBottom = true, hideHints = true, barRoom = 0.dp, layoutKey = layoutKey, leaving = leaving, onSwipeSelect = onSwipeSelect, lit = lit,
-    tapOpens = tapOpens ?: NxTapNeverOpens, onPageRows = onPageRows, onMore = { a, b -> onMore(a to b) },
-)
+    onPageRows: ((Int) -> Unit)? = null,
+) {
+    var more by remember { mutableStateOf(false to false) }
+    MinimalScreen(
+        names, selection, emptyList(), onSelect, onOpen, onLongPress, onHint, selected,
+        Modifier.fillMaxSize().padding(bottom = (u.h - homeViewBottom(u)).dp).liftedBy(homeTopRowRoom(u).dp).zIndex(-1f), top = homeUntitledTop(u),
+        toBoxBottom = true, hideHints = true, barRoom = 0.dp, layoutKey = layoutKey, leaving = leaving, onSwipeSelect = onSwipeSelect, lit = lit,
+        tapOpens = tapOpens ?: NxTapNeverOpens, onPageRows = onPageRows, onMore = { a, b -> more = a to b },
+        namesFade = Modifier.namesEdgeFades({ more }, top = (homeTopRowRoom(u) + homeDetailsTop(u)).coerceAtLeast(0f).dp),
+    )
+}
 
 /** Shared Minimal body for Games, game lists, and Consoles/Collections/Apps tabs. */
 @Composable
@@ -71,11 +70,9 @@ internal fun FramedMinimalScreen(
     BoxWithConstraints(modifier.fillMaxSize()) {
         val frame = homeFrameHere(squareIsPortrait = true) ?: return@BoxWithConstraints
         val u = remember(frame) { homeUnits(frame) }
-        var more by remember { mutableStateOf(false to false) }
         FramedMinimal(
             u, names, selection, onSelect, onOpen, onLongPress, onHint, selected,
             layoutKey = layoutKey, leaving = leaving, onSwipeSelect = onSwipeSelect, tapOpens = tapOpens, onPageRows = onPageRows,
-        ) { more = it }
-        FramedListFades(u, more)
+        )
     }
 }
