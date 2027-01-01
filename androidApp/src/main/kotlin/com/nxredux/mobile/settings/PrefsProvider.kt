@@ -49,9 +49,9 @@ class PrefsProvider : ContentProvider() {
                 val gamePath = args[ARG_GAME_PATH] as? String ?: return null
                 val place = (args[ARG_PLACE] as? String)?.let(PicturePlace::decode)
                 val menu = SwitcherHandOverHub.open(gamePath, args[ARG_FRAME_PATH] as? String, alive = args[ARG_ALIVE] == true, place)
-                val area = menu.area?.let { mapOf(RESULT_X to it.x, RESULT_Y to it.y, RESULT_W to it.width, RESULT_H to it.height) }
-                return encode(mapOf(RESULT_WINDOW_W to menu.windowW, RESULT_WINDOW_H to menu.windowH, RESULT_TAKEN to menu.taken) + area.orEmpty())
+                return encode(switcherResult(menu))
             }
+            METHOD_SWITCHER_AREA -> return encode(switcherResult(SwitcherHandOverHub.menuNow))
             METHOD_USB_CABLE_STOP_IF -> {
                 (decode(extras ?: Bundle())[ARG_TOKEN] as? Long)?.let { UsbCables.get(context).stopIf(it) }
                 return encode(mapOf(RESULT_OK to true))
@@ -138,6 +138,8 @@ class PrefsProvider : ContentProvider() {
          * before its first layout). The `arg` name is unused.
          */
         const val METHOD_SWITCHER_OPEN = "switcherOpen"
+        /** The menu's window and content area alone, as [METHOD_SWITCHER_OPEN] answers them. The `arg` name is unused. */
+        const val METHOD_SWITCHER_AREA = "switcherArea"
         const val ARG_GAME_PATH = "gamePath"
         const val ARG_FRAME_PATH = "framePath"
         const val ARG_ALIVE = "alive"
@@ -161,10 +163,23 @@ class PrefsProvider : ContentProvider() {
         /** From the game process: the Game Switcher, this game its first card; null when the call failed. Blocking. */
         fun switcherOpen(context: Context, gamePath: String, framePath: String?, alive: Boolean, place: PicturePlace?): SwitcherAnswer? = runCatching {
             val args = mapOf(ARG_GAME_PATH to gamePath, ARG_FRAME_PATH to framePath, ARG_ALIVE to alive, ARG_PLACE to place?.encode())
-            val r = channel(context).call(METHOD_SWITCHER_OPEN, "", args)
-            val area = (r[RESULT_X] as? Float)?.let { PxRect(it, r[RESULT_Y] as Float, r[RESULT_W] as Float, r[RESULT_H] as Float) }
-            SwitcherAnswer(area, r[RESULT_WINDOW_W] as Int, r[RESULT_WINDOW_H] as Int, taken = r[RESULT_TAKEN] == true)
+            switcherAnswer(channel(context).call(METHOD_SWITCHER_OPEN, "", args))
         }.onFailure { NxLog.w("NXAPP", "the menu did not answer for the Game Switcher", it) }.getOrNull()
+
+        /** From the game process: where the menu would show the switcher; null when the call failed. Blocking. */
+        fun switcherArea(context: Context): SwitcherAnswer? = runCatching {
+            switcherAnswer(channel(context).call(METHOD_SWITCHER_AREA, "", emptyMap()))
+        }.onFailure { NxLog.w("NXAPP", "the menu did not say where the Game Switcher is", it) }.getOrNull()
+
+        private fun switcherResult(menu: SwitcherAnswer): Map<String, Any?> {
+            val area = menu.area?.let { mapOf(RESULT_X to it.x, RESULT_Y to it.y, RESULT_W to it.width, RESULT_H to it.height) }
+            return mapOf(RESULT_WINDOW_W to menu.windowW, RESULT_WINDOW_H to menu.windowH, RESULT_TAKEN to menu.taken) + area.orEmpty()
+        }
+
+        private fun switcherAnswer(r: Map<String, Any?>): SwitcherAnswer {
+            val area = (r[RESULT_X] as? Float)?.let { PxRect(it, r[RESULT_Y] as Float, r[RESULT_W] as Float, r[RESULT_H] as Float) }
+            return SwitcherAnswer(area, r[RESULT_WINDOW_W] as Int, r[RESULT_WINDOW_H] as Int, taken = r[RESULT_TAKEN] == true)
+        }
 
         /** From the game process: [UsbCables]'s `stopIf(token)` in the main process, where the cable runs. Blocking. */
         fun usbCableStopIf(context: Context, token: Long) {

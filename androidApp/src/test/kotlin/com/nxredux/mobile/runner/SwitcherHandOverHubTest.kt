@@ -28,6 +28,12 @@ class SwitcherHandOverHubTest {
         assertEquals(SwitcherAnswer(PxRect(0f, 10f, 1080f, 900f), 1080, 2400, taken = true), answer)
     }
 
+    @Test fun theMenusAreaIsThereWithNothingAskedOfIt() {
+        hub.menuArea(PxRect(500f, 1400f, 850f, 980f), 1848, 2448)
+        assertEquals(SwitcherAnswer(PxRect(500f, 1400f, 850f, 980f), 1848, 2448), hub.menuNow)
+        assertNull(hub.requests.value)
+    }
+
     @Test fun aRequestNobodyTookStaysForAMenuThatIsStarting() {
         val answer = hub.open("/Roms/GBA/a.gba", null, alive = false, place = null, waitMs = 1)
         assertFalse(answer.taken)

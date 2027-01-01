@@ -4,6 +4,7 @@ import com.nxredux.mobile.options.PxRect
 import com.nxredux.mobile.runner.PicturePlace
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
@@ -75,6 +76,21 @@ class SwitcherCardTest {
             assertEquals(fit.width, r.width, 0.01f)
             assertEquals(fit.height, r.height, 0.01f)
         }
+    }
+
+    @Test
+    fun grow_stays_in_its_own_window_when_the_picture_is_in_another() {
+        // A skin that splits the Fold's inner screen: the game above, the switcher below.
+        val below = PxRect(500f, 1400f, 850f, 980f)
+        val place = PicturePlace(1848, 2448, 52f, 90f, 1744f, 1163f)
+        assertRect(500f, 1606.67f, 850f, 566.67f, switcherGrowRect(below, 1848, 2448, place, 1.5f))
+    }
+
+    @Test
+    fun a_picture_shares_the_screen_its_middle_is_on() {
+        val menu = PxRect(44f, 104f, 1160f, 980f)
+        assertTrue(switcherSharesScreen(menu, PxRect(44f, 48f, 1160f, 696f)))   // starts above the menu's area
+        assertFalse(switcherSharesScreen(menu, PxRect(300f, 1100f, 600f, 450f)))
     }
 
     @Test

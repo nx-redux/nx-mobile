@@ -161,7 +161,9 @@ with both screens showing. On an emulator: Kids Mode, a simulated second screen,
 Save on quit off, a save that fails, a game or the menu's process killed, a game file that is gone, a phone shortcut's
 start, switching between two games, NX Redux made the home app while a game runs, keys held through the shrink, a second
 controller, the touch button, Touch Controls hidden, Native / Fullscreen scaling with offsets, a picture without its place
-file, "Remove animations", an old List layout setting, and a narrow upright screen with the pad.
+file, "Remove animations", an old List layout setting, and a narrow upright screen with the pad. On the Fold (2027-01-02),
+as the home app and not, with a GBA and a 3DS game: the cover screen with a skin and full screen, the inner screen with a
+skin, with the pad alone and full screen; the card's look and size, and the grow from a card.
 
 Nova or another device:
 
@@ -175,13 +177,12 @@ Nova or another device:
       a slow first start is not taken for one.
 - [ ] A console skin other than the menu's (a DS one too): the card does not move at the cut, and the grown card lands on
       the game's picture.
-- [ ] A skin whose glass is smaller than the game's picture: how the grown picture is cut at the menu's edge.
 
 Fold:
 
-- [ ] MENU + SELECT and back with B, as the home app and not, on the cover and inner screens: no slide or black frame,
-      and the card does not move at the cut (with the pad, a skin and full screen).
-- [ ] The card's look and size on the cover and inner screens, and the grow from a card into a game.
+- [ ] The cover screen with the pad alone (no skin): the card does not move at the cut.
+- [ ] The inner screen with a skin that splits it, with a 3DS or DS game: a plain cut from the game's window to the card's,
+      and back the card grows in its own window (checked with a Game Boy game on an emulator of that size).
 
 Small and upright screens:
 
@@ -223,6 +224,8 @@ Later:
       the switcher is drawn.
 - [ ] A game with Native scaling and a screen offset shows for about 0.2 s at Auto's size before its own, from Home as
       from the switcher, where the grown card makes it a visible jump. Apply the scaling before the first frame.
+- [ ] A 3DS game on the Fold's cover screen with a skin: the game's picture starts higher than the menu's area, so the
+      grown card, in the right place, lacks its top 55 px until the game shows.
 
 ## A card mounted while the menu is up (#451, #453, fix/first-seen-after-card-away): checks owed
 

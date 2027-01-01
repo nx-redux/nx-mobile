@@ -75,13 +75,22 @@ fun switcherCropRect(card: PxRect, width: Float, height: Float): PxRect {
 }
 
 /**
- * Where the card grows to when its game comes back: [place] if it was written for this window size, else the picture
- * fitted and centred in [area].
+ * Whether a game's [picture] is on the screen of [area], the switcher's, and not in another window of a skin that
+ * splits the screen: a card can't move from one to the other, so nothing shrinks or grows between them.
+ */
+fun switcherSharesScreen(area: PxRect, picture: PxRect): Boolean {
+    val x = picture.x + picture.width / 2f
+    val y = picture.y + picture.height / 2f
+    return x >= area.x && x < area.x + area.width && y >= area.y && y < area.y + area.height
+}
+
+/**
+ * Where the card grows to when its game comes back: [place] if it was written for this window size and is on [area]'s
+ * screen ([switcherSharesScreen]), else the picture fitted and centred in [area].
  */
 fun switcherGrowRect(area: PxRect, windowW: Int, windowH: Int, place: PicturePlace?, aspect: Float): PxRect {
-    if (place != null && place.windowW == windowW && place.windowH == windowH) {
-        return PxRect(place.x, place.y, place.w, place.h)
-    }
+    val at = place?.takeIf { it.windowW == windowW && it.windowH == windowH }?.let { PxRect(it.x, it.y, it.w, it.h) }
+    if (at != null && switcherSharesScreen(area, at)) return at
     val shape = shapeOf(aspect, area)
     val width = min(area.width, area.height * shape)
     val height = width / shape
