@@ -15,6 +15,7 @@ import com.nxredux.mobile.settings.PrefsProvider
 import com.nxredux.mobile.skin.GlassScreen
 import com.nxredux.mobile.ui.games.SWITCHER_CARD_CORNER_DP
 import com.nxredux.mobile.ui.games.switcherCardSlot
+import com.nxredux.mobile.ui.games.switcherSharesScreen
 import com.swordfish.libretrodroid.GLRetroView
 import com.swordfish.libretrodroid.LibretroNetplay
 import com.swordfish.libretrodroid.NxLog
@@ -50,7 +51,8 @@ internal interface SwitcherExitHost : GameScreenHost {
 /**
  * The running game's way into the menu's Game Switcher. The game is held and a copy of its picture shrinks to the
  * switcher's card while the menu's process puts the switcher up with this game as its first card; then the game leaves
- * the screen with no animation, the card on the same pixels. In launcher mode it stays alive behind the menu. Sharing
+ * the screen with no animation, the card on the same pixels. Where a skin has the menu in another window than the
+ * picture, the copy stays on the picture and that is a plain cut. In launcher mode it stays alive behind the menu. Sharing
  * the menu's task it writes its resume point first, the card holding meanwhile, and only once that is on disk asks the
  * menu and quits, the menu being what lies under it; a game whose save failed plays on. Main thread only.
  */
@@ -114,12 +116,16 @@ internal class SwitcherExit(
         host.holdForSwitcher()
         // With a second display in use the picture and the menu may be on different screens: a plain cut.
         val from = if (host.dualMode == DualMode.OFF) pictureInRoot() else null
-        if (from == null) return depart(gamePath, null, null)
+        if (from == null) return depart(gamePath, null, null, null)
+        val menuArea = host.lifecycleScope.async { askArea() }
         var gone = false
         val go = { frame: Bitmap? ->
-            if (!gone && opening && turn == turns && !host.quitting) {
+            if (!gone) {
                 gone = true
-                depart(gamePath, frame, from.takeIf { frame != null })
+                host.lifecycleScope.launch {
+                    val area = menuArea.await()
+                    if (opening && turn == turns && !host.quitting) depart(gamePath, frame, from.takeIf { frame != null }, area)
+                }
             }
         }
         val noFrame = host.lifecycleScope.launch {
@@ -132,12 +138,13 @@ internal class SwitcherExit(
         }
     }
 
-    private fun depart(gamePath: String, frame: Bitmap?, from: PxRect?) {
-        val first = if (frame != null && from != null) cardIn(cardArea()) else null
-        if (frame != null && from != null && first != null) {
-            shrink.show(frame, from, gameArea())
-            shrinkTo(first)
-        } else shrunk = true
+    /** [menuArea]: where the switcher will be, when the menu said so for this window. */
+    private fun depart(gamePath: String, frame: Bitmap?, from: PxRect?, menuArea: PxRect?) {
+        shrunk = true
+        if (frame != null && from != null) {
+            shrink.show(frame, from, gameArea())   // also with no card to shrink to: it covers the game's way back
+            cardFor(menuArea ?: cardArea(), from)?.let(::shrinkTo)
+        }
         if (ownTask) return askForSwitcher(gamePath, frame, from, alive = true)
         val turn = turns
         savingWait = host.lifecycleScope.launch {
@@ -177,11 +184,21 @@ internal class SwitcherExit(
             answered = true
             menuUp = answer?.taken == true
             if (answer == null) return@launch giveUp()
-            // The menu's own area (its skin may not be the game's), once it is known for this very window.
-            val area = answer.area?.takeIf { answer.windowW == root.width && answer.windowH == root.height }
-            if (area != null && frame != null && shrink.shown) cardIn(area)?.takeUnless { it.sameAs(card) }?.let(::shrinkTo)
+            val area = answer.areaHere()
+            if (area != null && from != null && shrink.shown) cardFor(area, from)?.takeUnless { it.sameAs(card) }?.let(::shrinkTo)
             leaveWhenReady()
         }
+    }
+
+    /** The menu's own area (its skin may not be the game's), if it is known for this very window. */
+    private fun SwitcherAnswer.areaHere(): PxRect? = area?.takeIf { windowW == root.width && windowH == root.height }
+
+    /** [areaHere] before anything moves; null when the menu is not there to say it in [AREA_WAIT_MS]. */
+    private suspend fun askArea(): PxRect? {
+        val app = activity.applicationContext
+        return withTimeoutOrNull(AREA_WAIT_MS) {
+            CoroutineScope(Dispatchers.IO).async { PrefsProvider.switcherArea(app) }.await()
+        }?.areaHere()
     }
 
     /** Null when the call failed or gave no answer in [ANSWER_WAIT_MS]; the call blocks, so it runs apart from the wait. */
@@ -306,9 +323,9 @@ internal class SwitcherExit(
         return CARD_GLASSES.firstNotNullOfOrNull { skin.glass(it)?.rect } ?: gameArea()
     }
 
-    /** Null in an area too small for a card. */
-    private fun cardIn(area: PxRect): PxRect? =
-        switcherCardSlot(area, density).takeIf { it.width >= 1f && it.height >= 1f }
+    /** The card in [area] for the picture at [from]; null in an area too small for one, or in another window than it. */
+    private fun cardFor(area: PxRect, from: PxRect): PxRect? =
+        switcherCardSlot(area, density).takeIf { it.width >= 1f && it.height >= 1f && switcherSharesScreen(area, from) }
 
     private companion object {
         const val FRAME_DIR = "switcher"
@@ -317,6 +334,8 @@ internal class SwitcherExit(
         const val FRAME_WAIT_MS = 1_000L
         /** How long the save may take before a notice says so: a quick one shows nothing. */
         const val SAVING_NOTICE_MS = 300L
+        /** Past this the press would feel late: the game's own guess at the menu's area does ([cardArea]). */
+        const val AREA_WAIT_MS = 150L
         /** The menu's process may have to start first. */
         const val ANSWER_WAIT_MS = 3_000L
         /** A game still on screen this long after asking for the menu plays on. */

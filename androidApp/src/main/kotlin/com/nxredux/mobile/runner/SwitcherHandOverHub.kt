@@ -35,6 +35,9 @@ object SwitcherHandOverHub : SwitcherHandOver {
 
     override val requests: StateFlow<SwitcherRequest?> = asked
 
+    /** The menu's area alone: nothing is asked of it. */
+    val menuNow: SwitcherAnswer get() = menu
+
     fun attach(context: Context) { liveGame = LiveGameStore.of(context) }
 
     /**

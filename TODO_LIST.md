@@ -181,6 +181,8 @@ Nova or another device:
 Fold:
 
 - [ ] The cover screen with the pad alone (no skin): the card does not move at the cut.
+- [ ] The inner screen with a skin that splits it, with a 3DS or DS game: a plain cut from the game's window to the card's,
+      and back the card grows in its own window (checked with a Game Boy game on an emulator of that size).
 
 Small and upright screens:
 
@@ -222,10 +224,6 @@ Later:
       the switcher is drawn.
 - [ ] A game with Native scaling and a screen offset shows for about 0.2 s at Auto's size before its own, from Home as
       from the switcher, where the grown card makes it a visible jump. Apply the scaling before the first frame.
-- [ ] A skin that splits the inner screen (Fold, NX Carbon): the game is in the upper window and the switcher in the
-      lower. The card shrinks in the upper window, then shows in the lower one. Back, it flies out of the lower window's
-      top edge, which stays black until the game shows (1.5 s for a 3DS game, not as the home app). Cut plainly between
-      the windows, or grow the card inside its own.
 - [ ] A 3DS game on the Fold's cover screen with a skin: the game's picture starts higher than the menu's area, so the
       grown card, in the right place, lacks its top 55 px until the game shows.
 
