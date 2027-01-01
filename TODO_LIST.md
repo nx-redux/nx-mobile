@@ -228,8 +228,6 @@ Later:
       small state holder, as `SwitcherHold`, and test them.
 - [ ] Not as the home app, when Android closed the menu's process while a game ran, MENU + SELECT shows the card, then
       up to a second of black before the switcher (as the home app the card stays until the switcher is drawn).
-- [ ] A game with Native scaling and a screen offset shows for about 0.2 s at Auto's size before its own, from Home as
-      from the switcher, where the grown card makes it a visible jump. Apply the scaling before the first frame.
 - [ ] A 3DS game on the Fold's cover screen with a skin: the game's picture starts higher than the menu's area, so the
       grown card, in the right place, lacks its top 55 px until the game shows.
 

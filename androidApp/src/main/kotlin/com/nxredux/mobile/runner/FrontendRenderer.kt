@@ -994,20 +994,22 @@ internal class FrontendRenderer(
         return PlacedPicture(layout.box, layout.viewport, PointF(layout.offsetX, layout.offsetY), layout.content)
     }
 
-    /** The resume screenshot's size over the loading game (width, height), set before it shows; null without one. */
-    var resumeShot: Pair<Int, Int>? = null
+    /** The resume screenshot over the loading game, set before it shows; null without one. */
+    var resumeShot: ResumeShot? = null
 
     /**
      * Where a one-picture console's game will be drawn (game-area px) before the core's first frame, from the shape of
-     * the screenshot it resumes from. Null without one, or under Native, whose multiple needs the core's own frame size.
+     * the screenshot it resumes from ([ResumeShot.frame]). Null when that is not known.
      */
     private fun expectedPicture(): PxRect? {
-        val (shotW, shotH) = resumeShot ?: return null
+        val shot = resumeShot ?: return null
         val game = findViewById<FrameLayout>(R.id.gameContainer)
         val w = game.width.toFloat()
         val h = game.height.toFloat()
         val s = FrontendSettings.parse(host.frontendValues)
-        if (w <= 0f || h <= 0f || shotW <= 0 || shotH <= 0 || s.scaling == ScreenScaling.NATIVE) return null
+        if (w <= 0f || h <= 0f) return null
+        val root = findViewById<View>(R.id.root)
+        val (shotW, shotH) = shot.frame(s.scaling, root.width, root.height) ?: return null
         val room = padLayout.padRoom()
         val overlayH = padLayout.hiddenOverlayHeightPx()
         val glass = if (padLayout.skinShown) padLayout.skinPlacement()?.glass(GlassScreen.PICTURE)?.rect else null
