@@ -8,7 +8,7 @@ import kotlinx.coroutines.sync.withLock
 
 /**
  * Every saved line naming a game in [moved] (old path → new) follows it: Recents (under [recentsLock]), pins, hidden
- * games, badge choices, collections, and its play time. A game time failure does not hold back the lines (they would be
+ * games, badge choices, marks, collections, and its play time. A game time failure does not hold back the lines (they would be
  * rewritten again by a caller that retries); its games then only start a new total at the new path.
  */
 internal suspend fun rewriteGameLines(deps: AppDeps, recentsLock: Mutex, collections: Collections, moved: Map<String, String>) {
@@ -24,6 +24,8 @@ internal suspend fun rewriteGameLines(deps: AppDeps, recentsLock: Mutex, collect
     rewriteLines(hidden, moved).takeIf { it != hidden }?.let { deps.userData.writeHidden(it) }
     val badges = deps.userData.readBadges()
     badges.mapKeys { (path, _) -> moved[path] ?: path }.takeIf { it != badges }?.let { deps.userData.writeBadges(it) }
+    val marks = deps.userData.readMarks()
+    marks.mapKeys { (path, _) -> moved[path] ?: path }.takeIf { it != marks }?.let { deps.userData.writeMarks(it) }
     for (name in collections.names()) {
         val lines = collections.readOrNull(name) ?: continue
         val next = rewriteLines(lines, moved)

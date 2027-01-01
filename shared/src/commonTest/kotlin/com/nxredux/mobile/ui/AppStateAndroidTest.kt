@@ -239,14 +239,14 @@ class AppStateAndroidTest : AppStateRig() {
         state.load(); advanceUntilIdle()
         state.openSystem(assertNotNull(androidRow(state)))
         state.onButton(NxButton.MENU)
-        assertEquals(listOf(ContextKind.PIN, ContextKind.RENAME, ContextKind.REMOVE_FROM_ANDROID_GAMES), menuKinds(state))
+        assertEquals(listOf(ContextKind.PIN, ContextKind.FAVOURITE, ContextKind.FINISH, ContextKind.RENAME, ContextKind.REMOVE_FROM_ANDROID_GAMES), menuKinds(state))
         state.onButton(NxButton.A)                                             // no idle wait: the notice clears itself
         assertEquals(listOf("a/A"), settings.androidPins)
         assertEquals(listOf(Shortcut(mk)), data.pins)                     // shortcuts.txt untouched
         assertEquals("Pinned", state.notice.value)
         assertNull(assertIs<Screen.Games>(state.screen.value).menu)
         state.onButton(NxButton.MENU)
-        assertEquals(listOf(ContextKind.UNPIN, ContextKind.RENAME, ContextKind.REMOVE_FROM_ANDROID_GAMES), menuKinds(state))
+        assertEquals(listOf(ContextKind.UNPIN, ContextKind.FAVOURITE, ContextKind.FINISH, ContextKind.RENAME, ContextKind.REMOVE_FROM_ANDROID_GAMES), menuKinds(state))
         state.onButton(NxButton.B)
 
         state.goHome()
@@ -260,7 +260,7 @@ class AppStateAndroidTest : AppStateRig() {
         assertTrue(runner.launched.isEmpty())
         assertEquals(listOf(Recent(tetris)), data.recents)                     // no recent
         state.onButton(NxButton.MENU)
-        assertEquals(listOf(ContextKind.UNPIN, ContextKind.RENAME, ContextKind.REMOVE_FROM_ANDROID_GAMES), menuKinds(state))
+        assertEquals(listOf(ContextKind.UNPIN, ContextKind.FAVOURITE, ContextKind.FINISH, ContextKind.RENAME, ContextKind.REMOVE_FROM_ANDROID_GAMES), menuKinds(state))
         state.onButton(NxButton.A); advanceUntilIdle()
         assertEquals(emptyList(), settings.androidPins)
         assertEquals(listOf(Shortcut(mk)), data.pins)

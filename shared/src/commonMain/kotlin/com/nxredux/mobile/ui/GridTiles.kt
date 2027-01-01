@@ -1,5 +1,6 @@
 package com.nxredux.mobile.ui
 
+import com.nxredux.mobile.library.GameMarks
 import com.nxredux.mobile.settings.CarouselArt
 import com.nxredux.mobile.ui.games.consoleLogo
 import com.nxredux.mobile.ui.games.toolIcon
@@ -23,6 +24,7 @@ sealed interface GridTile {
         val squareUrl: String? = null,
         val plainUrl: String? = null,   // the real screenshot behind wide art ([shotArt]): a tall or unmeasured tile's
         val card: CardPictures? = null,   // a game list Carousel card: its art type's chain instead ([shownArt])
+        val marks: GameMarks = GameMarks.NONE,   // glyphs in its top right corner
     ) : GridTile
     // appId: an Android app's, drawn with its own icon; backgroundUrl: abstract art ground (Carousel Home); name: the tool's
     // own, for a title (its [lines] may split a word: "Retro" over "Achievements").
@@ -88,7 +90,7 @@ private fun gameTile(e: Listed, title: String) =
     GridTile.Game(
         e.game.shotArt.url, title, e.appId, heroShot = e.game.shotArt.hero, abstractUrl = abstractArtFor(e),
         badge = e.game.badge, squareUrl = e.game.squareRef?.value,
-        plainUrl = e.game.shotArt.plain.takeIf { e.game.shotArt.hero },
+        plainUrl = e.game.shotArt.plain.takeIf { e.game.shotArt.hero }, marks = e.game.marks,
     )
 
 /**
@@ -188,6 +190,7 @@ data class BackdropGame(
     val box2dUrl: String? = null, val abstractUrl: String? = null,
     val wheelUrl: String? = null, val art: CarouselArt = CarouselArt.BOX3D, val portraitUrl: String? = null,
     val mixUrl: String? = null,
+    val marks: GameMarks = GameMarks.NONE,   // glyphs in its picture's top right corner
 )
 
 internal fun backdropGames(entries: List<Listed>, art: CarouselArt = CarouselArt.BOX3D): List<BackdropGame> =
@@ -196,7 +199,7 @@ internal fun backdropGames(entries: List<Listed>, art: CarouselArt = CarouselArt
             it.game.boxartRef?.value, it.game.shotArt.url, it.shown, it.system.tag, it.appId,
             box2dUrl = it.game.box2dRef?.value, abstractUrl = abstractArtFor(it),
             wheelUrl = it.game.wheelRef?.value, art = art, portraitUrl = it.game.portraitRef?.value,
-            mixUrl = it.game.mixRef?.value,
+            mixUrl = it.game.mixRef?.value, marks = it.game.marks,
         )
     }
 

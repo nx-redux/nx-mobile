@@ -1,5 +1,6 @@
 package com.nxredux.mobile.runner
 
+import com.nxredux.mobile.library.GameMarks
 import com.nxredux.mobile.storage.NxPaths
 import com.nxredux.mobile.storage.Recent
 import com.nxredux.mobile.storage.Recents
@@ -92,7 +93,12 @@ class AndroidUserDataStoreTest {
         assertEquals(emptyList<String>(), store.readHidden())
         assertFalse(store.writeHidden(listOf("/Roms/GBA/New.gba")))
 
-        pins.setReadable(true); hidden.setReadable(true)
+        val marks = unreadable(NxPaths.MARKS, "/Roms/GBA/D.gba\tfavourite\n")
+        assertEquals(emptyMap<String, GameMarks>(), store.readMarks())
+        assertFalse(store.writeMarks(mapOf("/Roms/GBA/New.gba" to GameMarks(finished = true))))
+
+        pins.setReadable(true); hidden.setReadable(true); marks.setReadable(true)
+        assertEquals(mapOf("/Roms/GBA/D.gba" to GameMarks(favourite = true)), store.readMarks())
         assertEquals("/Roms/GBA/A.gba\n/Roms/GBA/B.gba\n", pins.readText())
         assertEquals("/Roms/GBA/C.gba\n", hidden.readText())
         // Once it reads again, the write goes through.

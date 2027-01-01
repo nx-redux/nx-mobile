@@ -44,6 +44,7 @@ import androidx.compose.animation.core.AnimationVector1D
 import com.nxredux.mobile.ui.GridTile
 import com.nxredux.mobile.ui.TileFit
 import com.nxredux.mobile.ui.components.InView
+import com.nxredux.mobile.ui.components.NxArtMarks
 import com.nxredux.mobile.ui.components.NxTagPill
 import com.nxredux.mobile.ui.components.rememberAppIcon
 import com.nxredux.mobile.ui.layouts.LocalDrainGrey
@@ -80,7 +81,10 @@ internal fun NxMenuTile(tile: GridTile, lit: Boolean, modifier: Modifier = Modif
     val edge = if (tile is GridTile.Game) Modifier.border(NX_DRAIN_EDGE, colors.inkEdge, shape) else Modifier
     Box(modifier.clip(shape).then(edge)) {
         when (tile) {
-            is GridTile.Game -> GameTile(tile, lit)
+            is GridTile.Game -> {
+                GameTile(tile, lit)
+                NxArtMarks(tile.marks, Modifier.align(Alignment.TopEnd))
+            }
             is GridTile.Collection, is GridTile.Logo, is GridTile.Tool -> Unit   // the main menu's own tiles, never a card row's
         }
     }

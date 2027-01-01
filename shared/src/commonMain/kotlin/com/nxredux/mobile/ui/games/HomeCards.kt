@@ -1,5 +1,6 @@
 package com.nxredux.mobile.ui.games
 
+import com.nxredux.mobile.library.GameMarks
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -51,6 +52,7 @@ import com.nxredux.mobile.ui.abstractArtFor
 import com.nxredux.mobile.ui.components.InView
 import com.nxredux.mobile.ui.components.KeepUntilLoaded
 import com.nxredux.mobile.ui.components.NX_TILE_SHAPE
+import com.nxredux.mobile.ui.components.NxArtMarks
 import com.nxredux.mobile.ui.components.ditheredVerticalGradient
 import com.nxredux.mobile.ui.components.nxTileFrame
 import com.nxredux.mobile.ui.components.nxTileGround
@@ -135,11 +137,12 @@ internal fun HomePicture(pictures: HomePictures, modifier: Modifier = Modifier, 
 
 /** A game's tile: its picture alone (the name is in the top block), at [tint], the hairline or the ring ([nxTileFrame]). */
 @Composable
-internal fun HomeGameTile(pictures: HomePictures, selected: Boolean, tint: ArtTint, instant: Boolean, modifier: Modifier = Modifier) {
+internal fun HomeGameTile(pictures: HomePictures, selected: Boolean, tint: ArtTint, instant: Boolean, modifier: Modifier = Modifier, marks: GameMarks = GameMarks.NONE) {
     Box(modifier.nxTileFrame(selected)) {
         Box(Modifier.fillMaxSize().nxTileGround()) {
             val fade = rememberArtFade(tint, instant)
             HomePicture(pictures, Modifier.fillMaxSize().then(fade.layer), fade.filter)
+            NxArtMarks(marks, Modifier.align(Alignment.TopEnd))
         }
     }
 }

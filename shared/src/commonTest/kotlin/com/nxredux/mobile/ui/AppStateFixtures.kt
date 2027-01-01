@@ -1,5 +1,6 @@
 package com.nxredux.mobile.ui
 
+import com.nxredux.mobile.library.GameMarks
 import com.nxredux.mobile.achievements.FakeRaHasher
 import com.nxredux.mobile.achievements.FakeRaHttp
 import com.nxredux.mobile.achievements.FakeRaStore
@@ -40,13 +41,16 @@ internal class FakeGpuDrivers(var drivers: List<GpuDriver> = emptyList(), var re
     override fun remove(id: String) { removed += id; drivers = drivers.filter { it.id != id } }
 }
 
-internal class FakeUserData(
+internal open class FakeUserData(
     var recents: List<Recent> = emptyList(),
     val resumable: Map<Pair<String, String>, ResumeInfo> = emptyMap(),
     var pins: List<Shortcut> = emptyList(),
     var hidden: List<String> = emptyList(),
     var failWrites: Boolean = false,
+    var marks: Map<String, GameMarks> = emptyMap(),
 ) : UserDataStore {
+    override suspend fun readMarks() = marks
+    override suspend fun writeMarks(marks: Map<String, GameMarks>): Boolean { if (failWrites) return false; this.marks = marks; return true }
     override suspend fun readRecents() = recents
     override suspend fun writeRecents(list: List<Recent>) { recents = list }
     override suspend fun readPins() = pins

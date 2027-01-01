@@ -1726,8 +1726,8 @@ class ArtworkScreensTest {
         r.state.openSystem(console())
         r.state.onButton(NxButton.MENU)
         val kinds = assertNotNull(assertIs<Screen.Games>(r.state.screen.value).menu).items.map { it.kind }
-        assertEquals(listOf(ContextKind.PIN, ContextKind.RENAME, ContextKind.FETCH_ART, ContextKind.REMOVE_FROM_ANDROID_GAMES), kinds)
-        repeat(kinds.indexOf(ContextKind.FETCH_ART)) { r.state.onButton(NxButton.DOWN) }
+        assertEquals(listOf(ContextKind.PIN, ContextKind.FAVOURITE, ContextKind.FINISH, ContextKind.RENAME, ContextKind.FETCH_ART, ContextKind.REMOVE_FROM_ANDROID_GAMES), kinds)
+        repeat(kinds.filter { it != ContextKind.RENAME }.indexOf(ContextKind.FETCH_ART)) { r.state.onButton(NxButton.DOWN) }   // Rename is under More
         r.state.onButton(NxButton.A)
         advanceUntilIdle()
         val p = assertNotNull(r.state.artPanel.value)

@@ -1,6 +1,7 @@
 package com.nxredux.mobile.ui
 
 import com.nxredux.mobile.library.GameEntry
+import com.nxredux.mobile.library.GameMarks
 import com.nxredux.mobile.library.SystemFolder
 import com.nxredux.mobile.runner.ContentRef
 import com.nxredux.mobile.runner.CoreRegistry
@@ -19,6 +20,12 @@ class AllGamesTest {
         val gba = system("MGBA", game("Zelda"), game("advance wars"))
         val snes = system("SFC", game("Mario"))
         assertEquals(listOf("advance wars", "Mario", "Zelda"), names(AllGames.entries(listOf(gba, snes), null)))
+    }
+
+    @Test fun favouritesComeFirstInNameOrder() {
+        fun fav(name: String) = game(name).copy(marks = GameMarks(favourite = true))
+        val gba = system("MGBA", fav("Zelda"), game("Alpha"), game("Beta").copy(marks = GameMarks(finished = true)))
+        assertEquals(listOf("Mario", "Zelda", "Alpha", "Beta"), names(AllGames.entries(listOf(gba, system("SFC", fav("Mario"))), null)))
     }
 
     @Test fun sameNameOnTwoConsolesKeepsBothByTag() {

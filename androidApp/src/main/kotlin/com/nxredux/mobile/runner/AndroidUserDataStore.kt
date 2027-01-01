@@ -2,6 +2,7 @@ package com.nxredux.mobile.runner
 
 import android.content.Context
 import com.nxredux.mobile.library.GameBadges
+import com.nxredux.mobile.library.GameMarks
 import com.nxredux.mobile.storage.DataRoot
 import com.nxredux.mobile.storage.FileRefs
 import com.nxredux.mobile.storage.NxPaths
@@ -19,7 +20,7 @@ import java.io.File
 import java.util.concurrent.ConcurrentHashMap
 
 /**
- * nx-redux user data under the data root (recent.txt, shortcuts.txt, hidden.txt, badges.txt, slot markers and screenshots):
+ * nx-redux user data under the data root (recent.txt, shortcuts.txt, hidden.txt, badges.txt, marks.txt, slot markers and screenshots):
  * [rootOf] ([DataRoot.of]), read per call (on the IO dispatcher), so a home change is followed.
  */
 class AndroidUserDataStore(private val rootOf: () -> File) : UserDataStore {
@@ -53,6 +54,10 @@ class AndroidUserDataStore(private val rootOf: () -> File) : UserDataStore {
     }
 
     override suspend fun writeBadges(choices: Map<String, String>): Boolean = writeText(NxPaths.BADGES, "badges") { GameBadges.render(choices) }
+
+    override suspend fun readMarks(): Map<String, GameMarks> = readList(NxPaths.MARKS) { GameMarks.parse(it).toList() }.toMap()
+
+    override suspend fun writeMarks(marks: Map<String, GameMarks>): Boolean = writeText(NxPaths.MARKS, "marks") { GameMarks.render(marks) }
 
     private suspend fun <T> readList(path: String, parse: (String) -> List<T>): List<T> = withContext(Dispatchers.IO) {
         var file: File? = null

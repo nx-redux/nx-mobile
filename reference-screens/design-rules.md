@@ -83,6 +83,15 @@ The rules are in three layers, each adding to the one above:
   ([NX_TAG_HEIGHT]); a 1 outline; 9.6 after the name ([NX_TAG_GAP]). Pinned: the system font size does not move it.
 - A tag is never taller than the text row it sits in ([nxTagRowHeight]): in a shorter row the whole tag shrinks to
   the row's height, its word, padding and gap with it. It never grows beside a bigger name.
+- A game's marks are glyphs, never words: a heart for a favourite, a check for a finished game, the heart first
+  ([NxGameMarks.kt]).
+  - On a picture (Grid tiles, Carousel cards and boxes): in its top right corner, 6 in, each 12 on a 20 disc of black at
+    60%, 4 apart. The heart is the soft red [NxColors.favourite], the check the ink: a green check would read as the
+    accent, which is the selection.
+  - After a name (List, Minimal): 78% of the name's size, after its tag, in the name's own ink, never red. Minimal's
+    unselected names are outlined, and so is their heart. A long name is cut before its marks, which always show.
+  - Home shows the heart alone: a finished game is there only once it is played or pinned again.
+- Favourites come first in a console's list and on the Games page, in name order; a letter jump takes them as one group.
 - One tile frame everywhere ([nxTileFrame]): a selectable tile is framed the same on every screen (Home's and the
   Grids' game tiles and stat cards, the main menu's logo, name, tool and collection tiles, the App Drawer, Kids Mode's
   tiles, widgets and the widget picker, the tablet dock, the Pinned tools sheet, the art picker, the game panel's save

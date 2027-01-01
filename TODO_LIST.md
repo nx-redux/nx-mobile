@@ -6,6 +6,8 @@ New:
 
 - App Drawer: uninstall an app, open its App info, add it to Android games; a game's menu removes it from Android games
   (Library's Android games picker is gone).
+- Favourites and finished games, in a game's menu. A favourite gets a heart and comes first in its console's list and on
+  the Games page. A finished game gets a check, leaves Home and its pin, and is back on Continue once it is played again.
 - Widgets: an optional page of Android widgets beside Home, off by default (Layouts → Widgets).
 - A game's own icon on the phone's home screen, started in one tap; the app icon's menu lists the last games played.
 - Touch Controls: Show or Hide per console and per game.
@@ -135,6 +137,11 @@ Fixed:
 
 - [ ] Write them out on release day, with the docs' "What's new", and check each against the build.
 - [ ] After the release: ask the reporter of #362 to try it (their issue is closed).
+
+## Favourite and finished games (feat/game-marks): docs owed
+
+- [ ] Docs: the game menu's Add to favourites and Mark as finished, the heart and the check, favourites first in lists,
+      a finished game off Home (an Android game comes back only by a pin: it is never on Continue), and that the marks stay on the device (`.userdata/android/marks.txt`).
 
 ## Netplay version 3 with the handheld (fix/netplay-protocol-3): checks and docs owed
 

@@ -30,6 +30,7 @@ import com.nxredux.mobile.ui.games.BROWSE_ALL_GAMES
 import com.nxredux.mobile.ui.games.NX_TOP_BAND_REACH
 import com.nxredux.mobile.ui.games.SHOW_OTHERS
 import com.nxredux.mobile.ui.games.nxTopBandFade
+import com.nxredux.mobile.ui.homeMarks
 import com.nxredux.mobile.ui.listArtLabelEnd
 import com.nxredux.mobile.ui.smallScreen
 import com.nxredux.mobile.ui.theme.LocalNxColors
@@ -42,14 +43,14 @@ private const val TOOL_TAG = "App"
 /**
  * List and Minimal Home's rows for [rows] ([com.nxredux.mobile.ui.homeRows]). A game wears why it is on Home as its
  * [NxRow.tag] (a pinned one its own badge, if any) and a tool [TOOL_TAG]; without [badges] only Continue, which has to
- * say that A goes on with it.
+ * say that A goes on with it. A favourite keeps its heart either way.
  */
 internal fun homeListRows(rows: List<MainRow>, badges: Boolean = true): List<NxRow> = rows.mapNotNull { r ->
     when (r) {
-        is MainRow.Continue -> NxRow(r.entry.game.shownName, tag = CONTINUE_TAG)
+        is MainRow.Continue -> NxRow(r.entry.game.shownName, tag = CONTINUE_TAG, marks = r.entry.homeMarks)
         MainRow.PickAGame -> NxRow(PICK_A_GAME)
-        is MainRow.Pin -> NxRow(r.entry.game.shownName, tag = r.entry.game.badge.takeIf { badges })
-        is MainRow.Shelf -> NxRow(r.entry.game.shownName, tag = r.shelf.label.takeIf { badges })
+        is MainRow.Pin -> NxRow(r.entry.game.shownName, tag = r.entry.game.badge.takeIf { badges }, marks = r.entry.homeMarks)
+        is MainRow.Shelf -> NxRow(r.entry.game.shownName, tag = r.shelf.label.takeIf { badges }, marks = r.entry.homeMarks)
         is MainRow.PinnedTool -> NxRow(r.row.label, tag = TOOL_TAG.takeIf { badges })
         MainRow.AllGames -> NxRow(BROWSE_ALL_GAMES)
         MainRow.ShowOthers -> NxRow(SHOW_OTHERS)

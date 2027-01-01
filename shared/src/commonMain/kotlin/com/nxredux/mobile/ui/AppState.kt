@@ -24,6 +24,8 @@ import com.nxredux.mobile.launcher.PhoneShortcutRules
 import com.nxredux.mobile.library.ArtRefs
 import com.nxredux.mobile.library.Collections
 import com.nxredux.mobile.library.GameEntry
+import com.nxredux.mobile.library.GameMarks
+import com.nxredux.mobile.library.favouritesFirst
 import com.nxredux.mobile.library.LibraryIndex
 import com.nxredux.mobile.library.LibraryIndexCodec
 import com.nxredux.mobile.library.LibraryScanner
@@ -304,6 +306,7 @@ class AppState(
     private val kidsMenuTabs: List<MenuTab> get() = if (kidsUi.kidsToolsAllowed) kidsUi.withKidsLock(allMenuTabs) else allMenuTabs.filter { it.category != MenuCategory.TOOLS }
     private var pins: List<Shortcut> = emptyList()           // shortcuts.txt as last read
     @Volatile private var hiddenPaths: List<String> = emptyList()      // hidden.txt as last read; an index refresh off the main thread reads it
+    @Volatile private var gameMarks: Map<String, GameMarks> = emptyMap()   // marks.txt as last read or written, read as [hiddenPaths] is
     /** The pinned tools, in pin order: [ToolPins.FILE] in [AppDeps.privateFiles] as last read or written (never shortcuts.txt). */
     var toolPins: List<String> = emptyList()
         private set
@@ -914,8 +917,7 @@ class AppState(
         // Both are a pass over every game: built on [AppDeps.compute], so an art flush or a rename never walks the library on
         // the main thread; the lookup is cached for the systems list taken, so the rows built next find it ready.
         val gen = takeSystemsGen()
-        val hidden = hiddenPaths.toSet()
-        val systems = withContext(deps.compute) { index.playableSystems(hidden) }
+        val systems = withContext(deps.compute) { index.shownSystems() }
         suspend fun steps() {
             if (offerSystems(gen, systems)) libraryIndex.playableOffMain(systems)
             if (r.counts) collectionCounter.invalidateCollectionCounts()
@@ -1389,11 +1391,19 @@ class AppState(
         return (if (home) homeTab.homeFind(highlighted, screen.rows) else screen.rows.indexOf(highlighted).takeIf { it >= 0 }) ?: launched ?: keptIndex(s, screen)
     }
 
-    /** Reads hidden.txt into [hiddenPaths] and returns it as the set the index filters with. */
-    private suspend fun readHidden(): Set<String> {
+    /** Reads hidden.txt and marks.txt, and gives this index's systems as they make them ([shownSystems]). */
+    private suspend fun LibraryIndex.readShownSystems(): List<SystemFolder> {
         hiddenPaths = deps.userData.readHidden()
-        return hiddenPaths.toSet()
+        val marks = deps.userData.readMarks()
+        if (marks != gameMarks) {
+            gameMarks = marks
+            if (androidConsole != null) androidConsole = buildAndroidConsole()   // built before the marks were read
+        }
+        return shownSystems()
     }
+
+    /** This index's playable systems: no hidden game, each game with its marks. */
+    private fun LibraryIndex.shownSystems(): List<SystemFolder> = playableSystems(hiddenPaths.toSet(), gameMarks)
 
     /** A generation for a [systemsCache] about to be computed (see [systemsLock]). */
     private suspend fun takeSystemsGen(): Long = systemsLock.withLock { ++systemsTaken }
@@ -1822,7 +1832,7 @@ class AppState(
                 return@launch
             }
             collectionCounter.showStored()
-            showSystems(usable.playableSystems(readHidden()))
+            showSystems(usable.readShownSystems())
             then?.invoke(systemsCache)
             refreshInstalled()
             afterIndexStart(root)
@@ -1909,7 +1919,7 @@ class AppState(
                 homeReadable()
                 if (byUser) moveExtraArtInBackground(it)
                 collectionCounter.refreshCollectionsFlag()   // the scan just walked the tree, so the first show can carry the row
-                showSystems(it.playableSystems(readHidden()))
+                showSystems(it.readShownSystems())
                 then?.invoke(systemsCache)
             }
             .onFailure { e ->
@@ -1934,7 +1944,7 @@ class AppState(
                     val index = fittingIndex(root)
                     if (index != null) {
                         _error.value = homeAwayError(root, "Insert it, then use Rescan in Settings → Library.")
-                        showSystems(index.playableSystems(readHidden()))
+                        showSystems(index.readShownSystems())
                         kept?.invoke()
                         return
                     }
@@ -2044,7 +2054,7 @@ class AppState(
         skeletonFor = null   // a skeleton pass cut short by the same fault runs again next scan
         val index = fittingIndex(root)
         if (index != null) {
-            if (!indexShown) showSystems(index.playableSystems(readHidden()))
+            if (!indexShown) showSystems(index.readShownSystems())
             kept?.invoke()
             showNotice(LISTING_HIDDEN)
         } else {
@@ -2605,7 +2615,7 @@ class AppState(
 
     /**
      * A console's rows: one system's games as indexed, or a merged console's games from every tag by shown name
-     * (ignoring case, the tag breaking ties), a name shared across the list labelled as NX Redux does ([MergedLabels]).
+     * (ignoring case, the tag breaking ties), the favourites first; a name shared across the list labelled as NX Redux does ([MergedLabels]).
      */
     private fun consoleEntries(systems: List<SystemFolder>): List<Listed> {
         val cache = consoleEntriesOf?.takeIf { it.first === systemsCache }?.second
@@ -2627,8 +2637,8 @@ class AppState(
             .let { if (downloadPlayOn("3DS")) N3dsDownloadPlay.withEntry(systems, it) else it }
 
     private fun gameEntries(systems: List<SystemFolder>): List<Listed> {
-        systems.singleOrNull()?.let { s -> return s.games.map { Listed(s, it) } }
-        val all = systems.flatMap { s -> s.games.map { Listed(s, it) } }.sortedWith(compareBy({ it.game.shownName.lowercase() }, { it.system.tag }))
+        systems.singleOrNull()?.let { s -> return s.games.map { Listed(s, it) }.favouritesFirst { it.game.marks } }
+        val all = systems.flatMap { s -> s.games.map { Listed(s, it) } }.sortedWith(compareBy({ it.game.shownName.lowercase() }, { it.system.tag })).favouritesFirst { it.game.marks }
         val labels = MergedLabels.labels(all.map { MergedLabels.Row(it.game.shownName, it.game.fileName, it.system.tag) })
         return all.mapIndexed { i, e -> labels[i]?.let { e.copy(label = it) } ?: e }
     }
@@ -3676,6 +3686,7 @@ class AppState(
             override suspend fun rebuildAndroidConsole() = this@AppState.applyAndroidConsole()
             override fun androidLabel(id: String): String? = installedCache?.firstOrNull { it.id == id }?.label
             override suspend fun applyHidden(entry: Listed, hidden: Boolean, closeMenu: Boolean) = this@AppState.applyHidden(entry, hidden, closeMenu)
+            override suspend fun setMarks(entry: Listed, marks: GameMarks): Boolean = this@AppState.setMarks(entry, marks)
             override suspend fun renameInIndex(game: GameEntry, name: String): Boolean = this@AppState.renameInIndex(game, name)
             override fun finishSwitch(game: GameEntry, from: SystemFolder, tag: String) = this@AppState.finishSwitch(game, from, tag)
             override suspend fun moveInIndex(game: GameEntry, from: SystemFolder, toTag: String): Boolean = this@AppState.moveInIndex(game, from, toTag)
@@ -3776,16 +3787,28 @@ class AppState(
         }
         hiddenPaths = next
         libraryDirty = true
-        val hiddenSet = next.toSet()
         libraryIndex.current()?.let { ix ->
             val gen = takeSystemsGen()
-            offerSystems(gen, withContext(deps.compute) { ix.playableSystems(hiddenSet) })
+            offerSystems(gen, withContext(deps.compute) { ix.shownSystems() })
         }
         collectionCounter.invalidateCollectionCounts()   // a hidden game leaves the counts
         rebuildMainRows()
         if (closeMenu) closeContextMenu()
         refreshOpenList()
         showNotice(if (hidden) "Hidden. Unhide in Apps › Settings › Library" else "Unhidden")
+    }
+
+    /** Writes [entry]'s [marks], then the playable cache and the Android console carry them; false when they could not be saved. */
+    private suspend fun setMarks(entry: Listed, marks: GameMarks): Boolean {
+        val next = GameMarks.with(deps.userData.readMarks(), entry.game, marks) ?: return false
+        if (!deps.userData.writeMarks(next)) return false
+        gameMarks = next
+        if (entry.system.android) androidConsole = buildAndroidConsole()
+        else libraryIndex.current()?.let { ix ->
+            val gen = takeSystemsGen()
+            offerSystems(gen, withContext(deps.compute) { ix.shownSystems() })
+        }
+        return true
     }
 
     /** Rename's index step: renames [game] in memory and on disk, then the playable cache; false on a stale list (no change). */
@@ -4457,7 +4480,7 @@ class AppState(
     /** The Android games console as [installedCache] and the settings make it now ([androidConsoleOf]); null with no game or before the first load. */
     private fun buildAndroidConsole(): SystemFolder? {
         val installed = installedCache ?: return null
-        return androidConsoleOf(androidGames(installed), deps.androidArtStore, deps.settings.androidNames)
+        return androidConsoleOf(androidGames(installed), deps.androidArtStore, deps.settings.androidNames, gameMarks)
     }
 
     /**

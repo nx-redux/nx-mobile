@@ -13,6 +13,7 @@ import com.nxredux.mobile.ui.backdropBoxShown
 import com.nxredux.mobile.ui.components.CaptionGlide
 import com.nxredux.mobile.ui.components.InView
 import com.nxredux.mobile.ui.components.ItemTaps
+import com.nxredux.mobile.ui.components.NxArtMarks
 import com.nxredux.mobile.ui.components.PageInset
 import com.nxredux.mobile.ui.components.ToolIcon
 import com.nxredux.mobile.ui.components.backgroundRequestSize
@@ -1050,6 +1051,9 @@ internal fun BoxArt(game: BackdropGame, logoOnFloor: Boolean = false, onAspect: 
     val colors = LocalNxColors.current
     var failed by remember(game) { mutableStateOf(emptySet<String>()) }
     val shown = backdropBoxShown(game, failed)
+    // By the picture, not the game: a picture already loaded does not report its shape again when only the game's marks change.
+    var aspect by remember(shown) { mutableStateOf<Float?>(null) }
+    val measured = { a: Float -> aspect = a; onAspect?.invoke(a); Unit }
     if (onAspect != null && shown == BoxShown.Placeholder) {
         LaunchedEffect(shown) { onAspect(PLACEHOLDER_ASPECT) }
     }
@@ -1065,7 +1069,7 @@ internal fun BoxArt(game: BackdropGame, logoOnFloor: Boolean = false, onAspect: 
                 model = request, contentScale = ContentScale.Fit,
                 onState = {
                     if (it is AsyncImagePainter.State.Error) failed = failed + url
-                    it.loadedAspect()?.let { a -> CutOutAspects.record(url, a); onAspect?.invoke(a) }
+                    it.loadedAspect()?.let { a -> CutOutAspects.record(url, a); measured(a) }
                 },
             )
             Image(
@@ -1076,7 +1080,7 @@ internal fun BoxArt(game: BackdropGame, logoOnFloor: Boolean = false, onAspect: 
             Image(painter = painter, contentDescription = game.title, contentScale = ContentScale.Fit, modifier = Modifier.fillMaxSize().then(sizer))
         }
         is BoxShown.Cover -> BoxWithConstraints(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-            BoxCover(shown.url, maxWidth.value, maxHeight.value, game.title, onAspect) { failed = failed + shown.url }
+            BoxCover(shown.url, maxWidth.value, maxHeight.value, game.title, measured) { failed = failed + shown.url }
         }
         is BoxShown.Fitted -> InView {
             AsyncImage(
@@ -1086,11 +1090,19 @@ internal fun BoxArt(game: BackdropGame, logoOnFloor: Boolean = false, onAspect: 
                 alignment = if (logoOnFloor && shown is BoxShown.Wheel) Alignment.BottomCenter else Alignment.Center,
                 onState = {
                     if (it is AsyncImagePainter.State.Error) failed = failed + shown.url
-                    it.loadedAspect()?.let { a -> CutOutAspects.record(shown.url, a); onAspect?.invoke(a) }
+                    it.loadedAspect()?.let { a -> CutOutAspects.record(shown.url, a); measured(a) }
                 },
             )
         }
         BoxShown.Placeholder -> BoxPlaceholder(game)
+    }
+    // On the picture as drawn, not the slot: a cut-out's own shape leaves part of it empty.
+    val a = if (shown == BoxShown.Placeholder) PLACEHOLDER_ASPECT else aspect
+    if (a != null && !game.marks.none) {
+        BoxWithConstraints(Modifier.fillMaxSize(), contentAlignment = if (logoOnFloor && shown is BoxShown.Wheel) Alignment.BottomCenter else Alignment.Center) {
+            val (w, h) = coverCaseSize(maxWidth.value, maxHeight.value, a)
+            Box(Modifier.size(w.dp, h.dp), contentAlignment = Alignment.TopEnd) { NxArtMarks(game.marks) }
+        }
     }
 }
 

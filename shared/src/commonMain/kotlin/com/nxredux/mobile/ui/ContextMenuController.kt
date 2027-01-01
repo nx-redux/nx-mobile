@@ -4,6 +4,7 @@ import com.nxredux.mobile.library.CollectionRename
 import com.nxredux.mobile.library.CollectionWrite
 import com.nxredux.mobile.library.Collections
 import com.nxredux.mobile.library.GameEntry
+import com.nxredux.mobile.library.GameMarks
 import com.nxredux.mobile.library.Names
 import com.nxredux.mobile.library.Sidecars
 import com.nxredux.mobile.library.SystemFolder
@@ -116,6 +117,9 @@ internal interface ContextMenuHost {
 
     /** Opens Android's App info page for [id]; false when it cannot be opened. */
     fun openAppInfo(id: String): Boolean = false
+
+    /** Saves [entry]'s [marks] and has the lists' games carry them (nothing is redrawn yet); false when they could not be saved. */
+    suspend fun setMarks(entry: Listed, marks: GameMarks): Boolean
 
     /** Hides or unhides [entry]'s game (shared with the hidden list's direct unhide). */
     suspend fun applyHidden(entry: Listed, hidden: Boolean, closeMenu: Boolean)
@@ -507,6 +511,10 @@ internal class ContextMenuController(
             }
             ContextKind.PIN -> pin(m)
             ContextKind.UNPIN -> unpin(m)
+            ContextKind.FAVOURITE -> favourite(m, true)
+            ContextKind.UNFAVOURITE -> favourite(m, false)
+            ContextKind.FINISH -> finish(m)
+            ContextKind.UNFINISH -> menuAction(m) { if (setMarks(m, m.game.game.marks.copy(finished = false))) done("Marked as not finished", select = m.game.game.path) }
             ContextKind.HIDE -> hide(m)
             ContextKind.REMOVE_RECENT -> removeRecent(m)
             ContextKind.REMOVE_FROM_ANDROID_GAMES -> menuAction(m) { host.removeFromAndroidGames(m.game.game.fileName); done("Removed from Android games") }
@@ -571,14 +579,17 @@ internal class ContextMenuController(
 
     /** Unpins [m]'s game from its list ([AppSettings.androidPins] for an Android game, else shortcuts.txt). */
     private fun unpin(m: ContextMenu) = menuAction(m) {
-        if (m.game.system.android) {
-            settings.androidPins = settings.androidPins - m.game.game.fileName
-        } else {
-            // Every line for the game: a pin written for a copy the scan hides behind it is this game's pin too.
-            val left = m.game.game.lines.fold(host.pins) { pins, line -> Shortcuts.remove(pins, line) }
-            if (!userData.writePins(left)) { fail("Could not save the pin"); return@menuAction }
-        }
+        if (!dropPin(m.game)) { fail("Could not save the pin"); return@menuAction }
         done("Unpinned")
+    }
+
+    private suspend fun dropPin(e: Listed): Boolean {
+        if (e.system.android) {
+            settings.androidPins = settings.androidPins - e.game.fileName
+            return true
+        }
+        // Every line for the game: a pin written for a copy the scan hides behind it is this game's pin too.
+        return userData.writePins(e.game.lines.fold(host.pins) { pins, line -> Shortcuts.remove(pins, line) })
     }
 
     /** Pins or unpins the tool [key] (its [pinKey]) in the app-private tool-pins.txt (shortcuts.txt is never touched), then rebuilds the main menu. */
@@ -619,8 +630,37 @@ internal class ContextMenuController(
     private fun hide(m: ContextMenu) = menuAction(m) { host.applyHidden(m.game, true, closeMenu = true) }
 
     private fun removeRecent(m: ContextMenu) = menuAction(m) {
-        recentsLock.withLock { userData.writeRecents(m.game.game.lines.fold(userData.readRecents()) { r, line -> Recents.remove(r, line) }) }
+        dropRecent(m.game.game)
         done()
+    }
+
+    /** Takes [game] out of recent.txt; false when it was not in it. */
+    private suspend fun dropRecent(game: GameEntry): Boolean = recentsLock.withLock {
+        val recents = userData.readRecents()
+        val left = game.lines.fold(recents) { r, line -> Recents.remove(r, line) }
+        if (left.size != recents.size) userData.writeRecents(left)
+        left.size != recents.size
+    }
+
+    /** Saves [m]'s game's [marks]; false (the error shown) when they could not be. */
+    private suspend fun setMarks(m: ContextMenu, marks: GameMarks): Boolean =
+        host.setMarks(m.game, marks).also { if (!it) fail("Could not save the mark") }
+
+    private fun favourite(m: ContextMenu, on: Boolean) = menuAction(m) {
+        if (setMarks(m, m.game.game.marks.copy(favourite = on))) done(if (on) "Added to favourites" else "Removed from favourites", select = m.game.game.path)
+    }
+
+    /**
+     * Marks [m]'s game finished and takes it off Home: its recents line and its pin go, so playing it again is what
+     * brings it back to Continue.
+     */
+    private fun finish(m: ContextMenu) = menuAction(m) {
+        if (!setMarks(m, m.game.game.marks.copy(finished = true))) return@menuAction
+        val wasPinned = pinned(m.game)
+        val wasRecent = dropRecent(m.game.game)
+        // The mark is saved, so the lists are redrawn even so: an old row's menu would write the mark away.
+        if (wasPinned && !dropPin(m.game)) { done(select = m.game.game.path); fail("Could not save the pin"); return@menuAction }
+        done(if (host.homeShown && (wasPinned || wasRecent)) "Finished, and taken off Home" else "Marked as finished", select = m.game.game.path)
     }
 
     private fun removeFromCollection(m: ContextMenu, name: String) = menuAction(m) {
@@ -702,7 +742,7 @@ internal class ContextMenuController(
             ContextKind.EMULATOR -> if (value == m.game.system.tag) closeContextMenu() else applyTag(m, value)
             ContextKind.CONSOLE -> chooseConsole(m, sub, value)
             ContextKind.ADD_TO_COLLECTION -> if (value.isEmpty()) setMenu(m.copy(sub = null, prompt = MenuPrompt.NewCollection(), promptFocus = -1)) else addToCollection(m, value)
-            ContextKind.PIN, ContextKind.UNPIN, ContextKind.HIDE, ContextKind.RENAME,
+            ContextKind.PIN, ContextKind.UNPIN, ContextKind.FAVOURITE, ContextKind.UNFAVOURITE, ContextKind.FINISH, ContextKind.UNFINISH, ContextKind.HIDE, ContextKind.RENAME,
             ContextKind.REMOVE_FROM_COLLECTION, ContextKind.REMOVE_RECENT, ContextKind.GAME_SETTINGS, ContextKind.FETCH_ART, ContextKind.CHANGE_ART,
             ContextKind.PIN_TOOL, ContextKind.UNPIN_TOOL, ContextKind.ADD_TO_TOOLS, ContextKind.REMOVE_FROM_TOOLS, ContextKind.HIDE_APP, ContextKind.UNHIDE_APP,
             ContextKind.ADD_TO_ANDROID_GAMES, ContextKind.REMOVE_FROM_ANDROID_GAMES, ContextKind.APP_INFO, ContextKind.UNINSTALL_APP,
