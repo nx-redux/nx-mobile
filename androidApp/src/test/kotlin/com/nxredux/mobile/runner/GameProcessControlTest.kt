@@ -26,16 +26,22 @@ class GameProcessControlTest {
     private var beat: String? = "old"
     /** Android still lists a `:game` process (its death not yet handled). */
     private var listed = false
+    /** The game process is kept out of Android's cached apps now. */
+    private var held = false
+    private var holds = 0
+    private var heldAtEnd = false
+    private var heldOnAll: Boolean? = null
 
     private val control by lazy {
         GameProcessControl(
             store,
-            sendEnd = { moveResume -> ends++; movesResume = moveResume },
+            sendEnd = { moveResume -> ends++; movesResume = moveResume; heldAtEnd = held },
             killPid = { killed += it; alive -= it },
             bringToFront = { brings++; bringResult },
             sleep = { slept += it; onSleep(slept) },
             heartbeat = { beat },
             gameProcessListed = { listed },
+            holdInUse = { all -> holds++; held = true; heldOnAll = all; { held = false } },
         )
     }
 
@@ -44,9 +50,9 @@ class GameProcessControlTest {
         return GameSession("GBA", "Zelda", CoreDescriptor("mgba", "libmgba.so", setOf("gba")), ref, ref, "Zelda.gba", resumeSlot = slot, gamePath = path, fromSwitcher = fromSwitcher)
     }
 
-    private fun live(pid: Int = 42, path: String? = "Roms/GBA/Zelda.gba", closing: Boolean = false) {
+    private fun live(pid: Int = 42, path: String? = "Roms/GBA/Zelda.gba", closing: Boolean = false, core: String = "mgba") {
         alive += pid
-        store.write(LiveGame(pid, 7L, path, "mgba", "GBA", null, false, closing))
+        store.write(LiveGame(pid, 7L, path, core, "GBA", null, false, closing))
     }
 
     @Test fun noLiveGameStarts() {
@@ -175,5 +181,54 @@ class GameProcessControlTest {
         assertEquals(1, brings)
         assertEquals(1, ends)
         assertTrue(killed.isEmpty())
+    }
+
+    @Test fun theEndingGameIsHeldInUseUntilItHasGone() {
+        live(path = "Roms/GBA/Metroid.gba")
+        val heldWhileEnding = ArrayList<Boolean>()
+        val heldOnceGone = ArrayList<Boolean>()
+        listed = true
+        onSleep = { t ->
+            (if (42 in alive) heldWhileEnding else heldOnceGone) += held
+            if (t >= 300) { alive -= 42; listed = t < 700 }
+        }
+        control.prepare(session())
+        assertTrue("held before the ask", heldAtEnd)
+        assertEquals(listOf(true, true, true), heldWhileEnding)
+        // Android starts a held service's process again: the hold is let go before the wait for the listing.
+        assertEquals(listOf(false, false, false, false), heldOnceGone)
+        assertEquals(1, holds)
+    }
+
+    @Test fun theEndingGameGetsAllProcessorsButNotOnPs2() {
+        for ((core, all) in listOf("mgba" to true, "azahar" to true, "armsx2" to false)) {
+            live(path = "Roms/GBA/Metroid.gba", core = core)
+            onSleep = { alive -= 42 }
+            control.prepare(session())
+            assertEquals(core, all, heldOnAll)
+        }
+    }
+
+    @Test fun aStuckGameIsLetGoOnceKilled() {
+        live(path = "Roms/GBA/Metroid.gba")
+        control.prepare(session())
+        assertEquals(listOf(42), killed)
+        assertEquals(1, holds)
+        assertFalse(held)
+    }
+
+    @Test fun nothingIsHeldWithNoGameToEnd() {
+        control.prepare(session())
+        live()
+        control.prepare(session())   // brought back
+        assertEquals(0, holds)
+    }
+
+    @Test fun aFailedWaitLetsGo() {
+        live(path = "Roms/GBA/Metroid.gba")
+        onSleep = { throw InterruptedException() }
+        runCatching { control.prepare(session()) }
+        assertEquals(1, holds)
+        assertFalse(held)
     }
 }

@@ -133,6 +133,11 @@
                 <action android:name="${applicationId}.END_GAME" />
             </intent-filter>
         </receiver>
+        <!-- The menu binds it while it waits for that game to end, so Android does not treat the process as a cached app. -->
+        <service
+            android:name=".runner.GameInUseService"
+            android:process=":game"
+            android:exported="false" />
 
         <!-- Kids Mode's warning and lock alarms (explicit PendingIntents from KidsAlarms), in the main process. -->
         <receiver

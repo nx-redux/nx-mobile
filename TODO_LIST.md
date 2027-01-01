@@ -128,7 +128,8 @@ Fixed:
 ## Game Switcher from inside a game (feat/game-switcher-flow): checks and docs owed
 
 Unit-tested. Checked on the Nova (2026-12-29) with a GBA game: into the switcher and back with B, as the home app and
-not; the card's look and sizes; the grow from a card into a game.
+not; the card's look and sizes; the grow from a card into a game. Checked there as the home app (2026-12-30): DS, 3DS, PS2
+and Wii games resumed from Home and from the switcher. On an emulator: Kids Mode, and a simulated second screen.
 
 Nova:
 
@@ -139,7 +140,6 @@ Nova:
 - [ ] A resume save that fails, not as the home app (full storage or a read-only state folder): the game plays on with
       sound and input and "Could not save resume point", MENU and Back work, play time and achievements still count, no
       switcher in the menu. With the storage freed the combo works and Save & Quit resumes.
-- [ ] Kids Mode Locked: MENU + SELECT, back to the game, and a switch to another game.
 - [ ] A game Android killed while paused under the switcher: its card turns to "Saved …" and A starts it again.
 - [ ] As the home app, the menu's process closed by Android, a game rumbling at the combo: no vibration or sound behind
       the menu, the card stays until the switcher shows, and coming back is covered.
@@ -148,8 +148,6 @@ Nova:
 - [ ] The same game started again from the switcher keeps its own resume point.
 - [ ] A and B on the "Playing now" card, as the home app and not; B from the third card or further: the card flies in.
 - [ ] No slide, black, main menu or flash of the row on the way in, back, or from a grown card into the game.
-- [ ] Resume a DS or 3DS game and a heavy console (PS2, Wii) from Home and from the switcher: the menu stays until the
-      saved picture is up, never frozen for up to its 2 s limit, and no black before the picture.
 - [ ] Back from a switched-to game after Save & Quit: the row is there at once. MENU + SELECT in a game opened by a
       grow: the card rests on the shrunk picture.
 - [ ] A key held through the shrink (SELECT or another) is not stuck after coming back.
@@ -159,9 +157,9 @@ Nova:
       back, with no second game screen and no "No content given".
 - [ ] SELECT on the main menu, then A on a game with a resume point opens it as a cut; one without still fades.
 - [ ] A swipe's release and a held Left / Right along the row; neighbouring pictures' first load.
-- [ ] DS, 3DS and Wii U: one screen shrinks, the other fades; the grow lands on that screen.
-- [ ] With the second screen: a plain cut into the switcher, as the home app and not, with the menu on either screen; a
-      game brought back returns on the screen it was on; unplugging the screen while the switcher is up.
+- [ ] Wii U, and DS with both screens showing: one screen shrinks, the other fades; the grow lands on that screen.
+- [ ] A real second screen (a simulated one is checked): a plain cut into the switcher and back; whether the card is an
+      empty grey box for a moment before its picture. Not as the home app, also with the menu on the main screen.
 - [ ] A game on the second screen that never covers the menu: the grown card lets go after 10 seconds and the pad works;
       a slow first start is not taken for one.
 - [ ] A game that will not start (its ROM deleted): the grown card shrinks back under the error.
@@ -208,6 +206,12 @@ Later:
       picking another game from a list does. Keep it open and say so, as the exit does when not the home app.
 - [ ] After a game that never covered the menu: A on another card in the same 10 seconds can be dropped as the wait
       ends (a second press works), and a card removed with Y just before can come back until its write lands.
+- [ ] Switching away from a PS2 game takes about 3.5 s on the Nova, just past "Starting…"'s 3 s. It keeps the few slow
+      processors of a paused game: ARMSX2 crashes when it is given more in its last save (`PlacementScore.cpp` takes the
+      first class of a thread's mask when the mask holds none). Patch the core, then drop `PROCESSOR_BOUND_CORE`. Check
+      too whether the same crash can come when a paused PS2 game is brought back.
+- [ ] Android can close a paused Wii game's screen for memory and keep its process (seen on the Nova): the card turns to
+      "Saved", the place is kept, but the next game then starts in the old game's process. End that process first.
 - [ ] `SwitcherExit`'s steps (the held finish, giving up, a second press) have no host test: move its flags into a
       small state holder, as `SwitcherHold`, and test them.
 
