@@ -7,6 +7,8 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.ui.Alignment
 import com.nxredux.mobile.ui.games.nxEasedFade
+import com.nxredux.mobile.ui.games.NX_TOP_BAND_REACH
+import com.nxredux.mobile.ui.games.nxTopBandFade
 import com.nxredux.mobile.ui.games.SHOW_OTHERS
 import com.nxredux.mobile.ui.theme.LocalNxColors
 import com.nxredux.mobile.ui.games.HomeActionCard
@@ -130,7 +132,7 @@ internal fun TabCarouselScreen(
             null, tiles, selection, onSelect = onSelect, onOpen = onOpen, onLongPress = onLongPress,
             captionTitle = NoCaptionTitle, captionInfo = NoCaptionInfo, modifier = m, layoutKey = layoutKey,
         )
-        CarouselGrounds(u, vertical, selection, tiles.size)
+        CarouselVignettes(u, under = vertical)
     }
 }
 
@@ -160,7 +162,6 @@ internal fun HomeCarouselScreen(
         val tv = ctx.tv
         val items = ctx.items
         if (items.isEmpty()) {
-            if (!tv) HomeBottomBand(u)
             return@HomePageShell
         }
         val stack = !tv && vertical
@@ -171,7 +172,7 @@ internal fun HomeCarouselScreen(
         val stats = ctx.stats
         val mode = LocalUnselectedArt.current
         val portrait = ctx.frame.portrait
-        val mosaic = remember(view.newest, portrait) { view.newest.map { gamePictures(it, null, portrait) } }
+        val mosaic = remember(view.newest, portrait) { view.newest.map { gamePictures(it, portrait) } }
         val longPress = onLongPress?.let { lp -> remember(rows, lp, tabMenu) { { i: Int -> if (homeCarouselMenu(rows.getOrNull(i), tabMenu)) lp(i) } } }
         val onTool = remember(items) { { items.getOrNull(focus())?.let(::homeStripRow) == true } }
         val title = remember(items) { { items.getOrNull(focus())?.let { homeDetailsName(it) } } }
@@ -280,8 +281,7 @@ internal fun HomeCarouselScreen(
                 cardAspect = carouselCardAspect(art), itemOverride = override, rowFocused = rowFocused,
             )
         }
-        if (!u.topRow) CarouselVignettes(u)
-        else if (!tv) CarouselGrounds(u, stack, card, cards.count)
+        CarouselVignettes(u, under = stack)
     }
 }
 
@@ -308,22 +308,18 @@ val LocalCarouselBoxSlack = compositionLocalOf { 0f }
 internal fun carouselBox(u: HomeUnits): Modifier =
     Modifier.fillMaxSize().liftedBy(homeTopRowRoom(u).dp).padding(top = homeUntitledTop(u).dp, bottom = (u.h - homeViewBottom(u)).dp)
 
-@Composable
-internal fun CarouselGrounds(u: HomeUnits, vertical: Boolean, index: () -> Int, count: Int) {
-    val i = index()
-    if (vertical && i > 0) HomeTopFade(homeDetailsTop(u), top = homeTopFadeTop(u))
-    HomeBottomBand(u, fade = vertical && i < count - 1)
-}
-
 /**
- * Carousel Home's edges with no top row: black easing in to the top and the bottom alike, under the icons and the hints,
- * so nothing cuts a Backdrop picture or a card passing under them in a line.
+ * A Carousel's or a List's edges: black easing in to the top and the bottom alike, under the icons and the hints, so
+ * nothing cuts a Backdrop picture or a card passing under them in a line. [under]: cards pass under the top row, whose
+ * words then need a darker ground ([nxTopBandFade]).
  */
 @Composable
-internal fun BoxScope.CarouselVignettes(u: HomeUnits) {
+internal fun BoxScope.CarouselVignettes(u: HomeUnits, under: Boolean = false) {
     val ground = LocalNxColors.current.background
     val room = Modifier.fillMaxWidth().height(carouselVignette(u.h).dp)
-    Box(room.align(Alignment.TopCenter).offset(y = -homeTopRowRoom(u).dp).nxEasedFade(ground, CAROUSEL_VIGNETTE_ALPHA, fromTop = true))
+    val top = if (under && u.topRow) Modifier.fillMaxWidth().height((u.edge + u.row).dp + NX_TOP_BAND_REACH).nxTopBandFade(ground)
+        else room.nxEasedFade(ground, CAROUSEL_VIGNETTE_ALPHA, fromTop = true)
+    Box(Modifier.align(Alignment.TopCenter).offset(y = -homeTopRowRoom(u).dp).then(top))
     Box(room.align(Alignment.BottomCenter).nxEasedFade(ground, CAROUSEL_VIGNETTE_ALPHA))
 }
 

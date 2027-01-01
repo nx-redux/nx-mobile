@@ -50,11 +50,11 @@ private data class HomeBuild(val rows: List<MainRow>, val view: HomeView)
 
 /**
  * What [Home] was built from (to rebuild it with new stats or a new frame, no I/O): [recent] are recent.txt's paths,
- * never suggested; [recents] the games played before [last], newest first; [shots] the hidden save states' frames by game path ([HomeShot]), for the games on Home.
+ * never suggested; [recents] the games played before [last], newest first.
  */
 internal data class HomeInputs(
     val last: MainRow.Continue?, val games: List<Listed>, val tools: List<ToolRow>, val recent: Set<String>,
-    val shots: Map<String, String> = emptyMap(), val recents: List<Listed> = emptyList(),
+    val recents: List<Listed> = emptyList(),
 )
 
 /** [row], a Home row, in the new Home [rows]: itself; else the game's pin or its
@@ -153,10 +153,10 @@ internal class HomeController(
      */
     fun homeFor(inputs: HomeInputs): Home {
         val (last, games, tools) = inputs
-        val built = withPicks(buildHome(last, games, tools, homeStats, shot = { inputs.shots[it.game.path] }, recents = inputs.recents.take(HOME_RECENTS - 1)), inputs)
+        val built = withPicks(buildHome(last, games, tools, homeStats, recents = inputs.recents.take(HOME_RECENTS - 1)), inputs)
         if (last == null) return built
         val shown = (built.top + built.recents + built.pins + built.tries).mapNotNullTo(HashSet()) { it.listed()?.game?.path }
-        return built.copy(news = host.newGames().filterNot { it.game.path in shown }.take(HOME_NEW).map { MainRow.Shelf(it, HomeShelf.NEW, inputs.shots[it.game.path]) })
+        return built.copy(news = host.newGames().filterNot { it.game.path in shown }.take(HOME_NEW).map { MainRow.Shelf(it, HomeShelf.NEW) })
     }
 
     /** How often Show others was pressed: each press turns to the next suggestions. */

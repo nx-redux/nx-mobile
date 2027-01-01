@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -70,7 +71,7 @@ internal fun HomeListScreen(
         val games = ctx.items
         var more by remember { mutableStateOf(false to false) }
         val bottom = if (tv) u.h - homeDockTop(u) + HOME_STRIP_MARGIN else u.h - homeViewBottom(u)
-        if (tv && iconsRoom > 0.dp) Box(Modifier.fillMaxWidth().height(iconsRoom + NX_TOP_BAND_REACH).nxTopBandFade(LocalNxColors.current.background))
+        if (tv && iconsRoom > 0.dp) Box(Modifier.offset(y = -homeTopRowRoom(u).dp).fillMaxWidth().height(homeTopRowRoom(u).dp + iconsRoom + NX_TOP_BAND_REACH).nxTopBandFade(LocalNxColors.current.background))
         if (!tv) CarouselVignettes(u)   // behind the names: the icons and the hints read over a bright picture
         if (games == listOf(MainRow.PickAGame)) {
             val inset = nxPageInset()
@@ -92,17 +93,20 @@ internal fun HomeListScreen(
 }
 
 /**
- * List and Minimal Home's [names], faded out themselves under the top icons and over the hints while [more] lie past
- * them (above, below): Home's rows have no ground there, so a band over the art ([HomeTopFade], [HomeBottomBand]) would
- * end in a line across the picture.
+ * A List's or Minimal's names faded out themselves, from [top] down the box and at its foot, while [more] lie past them
+ * (above, below): a band over the art instead would end in a line across the picture.
  */
+internal fun Modifier.namesEdgeFades(more: () -> Pair<Boolean, Boolean>, top: Dp): Modifier =
+    nxEdgeFades(vertical = true, start = { false }, end = { more().second })
+        .nxEdgeFades(vertical = true, start = { more().first }, end = { false }, inset = top)
+
+/** A List's [names] under [namesEdgeFades], from the top row's foot to the hints. */
 @Composable
 internal fun HomeNamesFade(u: HomeUnits, more: () -> Pair<Boolean, Boolean>, names: @Composable () -> Unit) {
     val foot = (u.h - homeViewBottom(u)).dp
     Box(
         Modifier.fillMaxSize().padding(bottom = foot)
-            .nxEdgeFades(vertical = true, start = { false }, end = { more().second })
-            .nxEdgeFades(vertical = true, start = { more().first }, end = { false }, inset = homeDetailsTop(u).coerceAtLeast(0f).dp)
+            .namesEdgeFades(more, top = homeDetailsTop(u).coerceAtLeast(0f).dp)
             // The names' box keeps the hints' room at its foot itself.
             .layout { m, c ->
                 val p = m.measure(c.copy(maxHeight = c.maxHeight + foot.roundToPx(), minHeight = 0))
@@ -122,12 +126,6 @@ internal fun FramedListBody(
     lit = lit, contentArea = true, onMore = { a, b -> onMore(a to b) }, endRoom = endRoom, onPageRows = onPageRows,
 )
 
-@Composable
-internal fun FramedListFades(u: HomeUnits, more: Pair<Boolean, Boolean>) {
-    if (more.first) HomeTopFade(homeDetailsTop(u), top = homeTopFadeTop(u))
-    HomeBottomBand(u, fade = more.second)
-}
-
 /** Shared List body for Games, game lists, and Consoles/Collections/Apps tabs. */
 @Composable
 internal fun FramedListScreen(
@@ -139,8 +137,10 @@ internal fun FramedListScreen(
         val u = remember(frame) { homeUnits(frame) }
         var more by remember { mutableStateOf(false to false) }
         val endRoom = if (artBox) listArtLabelEnd(frame.w, nxPageInset().end.value, smallScreen()).dp else 0.dp
-        FramedListBody(u, names, selection, onSelect, onOpen, onLongPress, endRoom = endRoom, onPageRows = onPageRows) { more = it }
-        FramedListFades(u, more)
+        CarouselVignettes(u)
+        HomeNamesFade(u, { more }) {
+            FramedListBody(u, names, selection, onSelect, onOpen, onLongPress, endRoom = endRoom, onPageRows = onPageRows) { more = it }
+        }
     }
 }
 

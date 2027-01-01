@@ -36,15 +36,6 @@ class HomeUnitNavTest {
     }
     @Test fun otherButtonsStay() = assertEquals(HomeMove.Stay, homeGridStep(1, shape, NxButton.A))
 
-    private val novaGrid = homeHandheldGeometry(nova, homeViewBottom(nova))
-
-    @Test fun scrollFirstRowIsZero() {
-        assertEquals(0f, homeGridScroll(0, rows = 4, u = nova, g = novaGrid))
-        assertEquals(0f, homeGridScroll(null, rows = 4, u = nova, g = novaGrid))
-    }
-    @Test fun scrollRowTwoCentres() = assertEquals(180f, homeGridScroll(2, rows = 4, u = nova, g = novaGrid), 0.01f)
-    @Test fun scrollClampsAtEnd() = assertEquals(231f, homeGridScroll(3, rows = 4, u = nova, g = novaGrid), 0.01f)
-
     // The big tile (0) two rows tall, four tiles beside it, then a row of four.
     private val tall = homeNavShape(homePack(listOf(HomeSpan(4, 2)) + List(8) { HomeSpan(2) }, 8), nova)
     @Test fun theBigTileIsBesideBothItsRows() {

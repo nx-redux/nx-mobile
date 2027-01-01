@@ -285,7 +285,8 @@ internal fun MinimalScreen(
     lit: () -> Boolean = { true },   // false: the selection stays in place, outlined as the others (a tablet's dock has it)
     lineRoomBelow: Dp = 0.dp,   // room under the box the selection's line still counts as the band's ([minimalAnchor]'s roomBelow)
     fadeAbove: Dp = 0.dp,   // the names show and fade this far over the band's top ([minimalFadeTop]); the line and size keep the band
-    onMore: ((above: Boolean, below: Boolean) -> Unit)? = null,   // told whether names lie past the band's top and bottom; given, the names stop sharp at its edges (Home's overlay fades)
+    onMore: ((above: Boolean, below: Boolean) -> Unit)? = null,   // told whether names lie past the band's top and bottom; given, the names stop sharp at its edges ([namesFade] fades them)
+    namesFade: Modifier = Modifier,   // on the names alone: a title flying back from the top row is never cut by it
     overlay: @Composable BoxScope.() -> Unit = {},
 ) {
     val inset = nxPageInset()   // the names on it, as every page's words
@@ -325,10 +326,12 @@ internal fun MinimalScreen(
     Box(modifier.fillMaxSize().onGloballyPositioned { box[0] = it; boxH = it.size.height.toFloat() }) {
         band?.let { a ->
             CompositionLocalProvider(LocalNxTapOpens provides tapOpens) {
-                MinimalNames(
-                    names, a, boxH, size, selection, onSelect, onOpen, onLongPress, selected, inset, layoutKey, motion, page, onSwipeSelect, onPageRows,
-                    with(density) { lineRoomBelow.toPx() }, lit, with(density) { fadeAbove.toPx() }, onMore,
-                )
+                Box(Modifier.fillMaxSize().then(namesFade)) {
+                    MinimalNames(
+                        names, a, boxH, size, selection, onSelect, onOpen, onLongPress, selected, inset, layoutKey, motion, page, onSwipeSelect, onPageRows,
+                        with(density) { lineRoomBelow.toPx() }, lit, with(density) { fadeAbove.toPx() }, onMore,
+                    )
+                }
             }
         }
         // B from a Minimal list: its title flies down into the selected row.

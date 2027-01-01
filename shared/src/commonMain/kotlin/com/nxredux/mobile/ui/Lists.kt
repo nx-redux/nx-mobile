@@ -57,28 +57,15 @@ data class Listed(val system: SystemFolder, val game: GameEntry, val label: Stri
     val shown: String get() = label ?: game.shownName
 }
 
-/**
- * A Home game row's picture: its hidden save state's frame, the one Save & Quit (or a quit's auto save) writes
- * ([com.nxredux.mobile.storage.UserDataStore.hiddenStateShot]); null without one. Not part of the row's equality: Home
- * finds a remembered row by it, and a new save must not make the same game a different row.
- */
-interface HomeShot { val shot: String? }
-
 /** One item of a main menu tab ([MenuTab]). */
 sealed interface MainRow {
-    /** A pinned game (Home's Pinned rows): A launches it. Its picture: [shot] ([HomeShot]). */
-    data class Pin(val entry: Listed) : MainRow, HomeShot {
-        override var shot: String? = null; private set
-        constructor(entry: Listed, shot: String?) : this(entry) { this.shot = shot }
-    }
+    /** A pinned game (Home's Pinned rows): A launches it. */
+    data class Pin(val entry: Listed) : MainRow
     /**
      * Home: a game that is neither Continue nor pinned ([HomeShelf] says why it is there); A launches it, as a pin.
      * [lead]: the suggestion in Continue's place, which Home opens on.
      */
-    data class Shelf(val entry: Listed, val shelf: HomeShelf, val lead: Boolean = false) : MainRow, HomeShot {
-        override var shot: String? = null; private set
-        constructor(entry: Listed, shelf: HomeShelf, shot: String?) : this(entry, shelf) { this.shot = shot }
-    }
+    data class Shelf(val entry: Listed, val shelf: HomeShelf, val lead: Boolean = false) : MainRow
     /** One console row: the systems of one display name, in library order (see [ListSource.Console]). */
     data class System(val systems: List<SystemFolder>) : MainRow {
         constructor(system: SystemFolder) : this(listOf(system))
@@ -88,9 +75,14 @@ sealed interface MainRow {
     data class Collection(val name: String, val count: Int? = null, val previews: List<String> = emptyList()) : MainRow   // count: the games its list shows; null when its file would not read; previews: its first games' pictures ([previewPictures])
     /** A tool (Apps tab): A opens it. */
     data class Tool(val row: ToolRow) : MainRow
-    /** Home: the last played game (resumable or not). */
-    data class Continue(val entry: Listed, val resume: ResumeInfo) : MainRow, HomeShot {
-        override var shot: String? = null; private set
+    /**
+     * Home: the last played game (resumable or not). [shot]: its hidden save state's frame, the one Save & Quit (or a quit's
+     * auto save) writes ([com.nxredux.mobile.storage.UserDataStore.hiddenStateShot]), Continue's alone: every other game
+     * shows its art. Not part of the row's equality: Home finds a remembered row by it, and a new save must not make the
+     * same game a different row.
+     */
+    data class Continue(val entry: Listed, val resume: ResumeInfo) : MainRow {
+        var shot: String? = null; private set
         constructor(entry: Listed, resume: ResumeInfo, shot: String?) : this(entry, resume) { this.shot = shot }
     }
     /** Home: a pinned tool. */
@@ -157,7 +149,7 @@ internal fun resolvedPreviews(lines: List<String>, lookup: Map<GameRef, Listed>,
 
 /** The pictures of a collection's first games ([resolvedPreviews]) as the library has them now: each its square art, else its screenshot, else its abstract picture. */
 internal fun previewPictures(lines: List<String>, lookup: Map<GameRef, Listed>): List<String> =
-    lines.mapNotNull { l -> resolveIn(lookup, l) }.mapNotNull { e -> com.nxredux.mobile.ui.games.gameTilePictures(e, null, portrait = false).urls.firstOrNull() }
+    lines.mapNotNull { l -> resolveIn(lookup, l) }.mapNotNull { e -> com.nxredux.mobile.ui.games.gameTilePictures(e, portrait = false).urls.firstOrNull() }
 
 /** How many of a collection's first games its Grid tile shows. */
 internal const val COLLECTION_PREVIEWS = 2

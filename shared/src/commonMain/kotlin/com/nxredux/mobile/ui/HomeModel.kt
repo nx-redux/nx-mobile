@@ -55,15 +55,14 @@ internal const val STAT_PENDING = "\u2026"         // a stats value not computed
  */
 internal fun buildHome(
     last: MainRow.Continue?, pinnedGames: List<Listed>, pinnedTools: List<ToolRow>, stats: HomeStats,
-    shot: (Listed) -> String? = { null },   // a game's hidden save state's frame ([HomeShot])
     recents: List<Listed> = emptyList(),
 ): Home {
     if (last == null && pinnedGames.isEmpty() && pinnedTools.isEmpty()) return Home(listOf(MainRow.PickAGame), emptyList(), strip = null, freshInstall = true)
     val before = if (last == null) emptyList() else recents.filterNot { it.game.path == last.entry.game.path }
     val shown = before.map { it.game.path }.toSet() + listOfNotNull(last?.entry?.game?.path)
-    val games = pinnedGames.filterNot { it.game.path in shown }.map { MainRow.Pin(it, shot(it)) }
+    val games = pinnedGames.filterNot { it.game.path in shown }.map { MainRow.Pin(it) }
     val tools = pinnedTools.map { MainRow.PinnedTool(it) }
-    return Home(listOf(last ?: MainRow.PickAGame), games, homeStrip(stats), freshInstall = false, tools = tools, recents = before.map { MainRow.Shelf(it, HomeShelf.RECENT, shot(it)) })
+    return Home(listOf(last ?: MainRow.PickAGame), games, homeStrip(stats), freshInstall = false, tools = tools, recents = before.map { MainRow.Shelf(it, HomeShelf.RECENT) })
 }
 
 /** Home with nothing read for it: Pick a game alone. What its tab holds while Layouts hides it. */

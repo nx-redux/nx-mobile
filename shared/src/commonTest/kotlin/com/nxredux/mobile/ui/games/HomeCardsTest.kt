@@ -24,17 +24,16 @@ class HomeCardsTest {
         assertEquals("3 consoles", consolesLabel(3))
     }
 
-    @Test fun gameTilesTakeSquareArtFirstAndTrimSaveFrame() {
+    @Test fun gameTilesTakeSquareArtFirstAndNeverASaveFrame() {
         val sq = game.copy(game = game.game.copy(squareRef = ContentRef("sq.png")))
-        val shelf = tilePictures(MainRow.Shelf(sq, HomeShelf.NEW), portrait = false)
-        assertEquals(listOf("sq.png", "shot.png", abstractArtFor(sq)), shelf.urls)
-        assertNull(shelf.trimmed)
-        val pin = tilePictures(MainRow.Pin(sq, "frame.png"), portrait = false)
-        assertEquals(listOf("frame.png", "sq.png", "shot.png", abstractArtFor(sq)), pin.urls)
-        assertEquals("frame.png", pin.trimmed)
-        assertEquals(listOf("sq.png", "shot.png", abstractArtFor(sq)), gameTilePictures(sq, null, portrait = true).urls)
+        for (row in listOf(MainRow.Shelf(sq, HomeShelf.NEW), MainRow.Pin(sq))) {
+            val p = tilePictures(row, portrait = false)
+            assertEquals(listOf("sq.png", "shot.png", abstractArtFor(sq)), p.urls)
+            assertNull(p.trimmed)
+        }
+        assertEquals(listOf("sq.png", "shot.png", abstractArtFor(sq)), gameTilePictures(sq, portrait = true).urls)
         val withBox2d = sq.copy(game = sq.game.copy(box2dRef = ContentRef("b2.png")))
-        assertEquals(listOf("sq.png", "b2.png", "shot.png", abstractArtFor(withBox2d)), gameTilePictures(withBox2d, null, portrait = true).urls)
+        assertEquals(listOf("sq.png", "b2.png", "shot.png", abstractArtFor(withBox2d)), gameTilePictures(withBox2d, portrait = true).urls)
         assertEquals(listOf("shot.png", abstractArtFor(game)), tilePictures(MainRow.Shelf(game, HomeShelf.NEW), portrait = false).urls)
     }
 

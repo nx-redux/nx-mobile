@@ -28,8 +28,9 @@ class MenuTabsTest {
         assertEquals(listOf("HOME", "APPS"), onHome.labels); assertEquals(0, onHome.selected); assertEquals(2, onHome.tabOf(1))
         assertEquals(-1, tabBarWords(c, 0).selected)
         assertEquals(onHome, tabBarWords(c, 1))   // equal by value: a remembered row keeps its words
+        assertEquals(listOf("APPS"), tabBarWords(c, 2).labels); assertEquals(2, tabBarWords(c, 2).tabOf(0))   // Home names itself on its own page alone
         val plain = tabBarWords(listOf(MenuCategory.HOME, MenuCategory.TOOLS), 1)
-        assertEquals(1, plain.selected); assertEquals(1, plain.tabOf(1))
+        assertEquals(0, plain.selected); assertEquals(1, plain.tabOf(0))
     }
 
     @Test fun widgets_is_never_a_hidden_tab_or_a_fallback() {

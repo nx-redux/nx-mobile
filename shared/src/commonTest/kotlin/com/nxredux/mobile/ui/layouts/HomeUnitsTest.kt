@@ -63,8 +63,6 @@ class HomeUnitsTest {
         assertEquals(0f, homeTopRowRoom(dropped))
         assertEquals(12f, homeDetailsTop(shown))
         assertEquals(HOME_EMPTY_ROW_EDGE, homeDetailsTop(dropped))
-        assertEquals(0f, homeGridClipTop(dropped))
-        assertEquals(-MENU_TAB_ROW_HEIGHT.value, homeGridClipTop(shown))
         assertTrue(homeGridTop(dropped) + homeTopRowRoom(dropped) < homeGridTop(shown) + homeTopRowRoom(shown))
     }
 
@@ -75,13 +73,6 @@ class HomeUnitsTest {
         assertEquals(MENU_FRAMED_ROW_HEIGHT.value, homeTopRowRoom(framed))
         assertEquals(homeDetailsTop(touch), homeDetailsTop(framed))
         assertTrue(homeGridTop(framed) + homeTopRowRoom(framed) < homeGridTop(touch) + homeTopRowRoom(touch))
-    }
-
-    @Test fun a_dropped_top_row_starts_the_top_fade_at_the_top() {
-        val shown = homeUnits(HomeFrame(400f, 800f, true, edge = 12f))
-        val dropped = homeUnits(HomeFrame(400f, 800f, true, edge = 12f, topRow = false))
-        assertEquals(homeDetailsTop(shown), homeTopFadeTop(shown))
-        assertEquals(0f, homeTopFadeTop(dropped))
     }
 
     // The name line's band: 24 for the name alone; a two-line block adds its facts line's room, 20 for a 13 sp line or

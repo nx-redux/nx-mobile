@@ -146,9 +146,12 @@ data class TabWords(val labels: List<String>, val selected: Int, val worded: Lis
     fun tabOf(word: Int): Int = worded[word]
 }
 
-/** The tab row's words for [categories] on [index]: every tab's but the Widgets page's, which has no top row to name it in. */
+/**
+ * The tab row's words for [categories] on [index]: every tab's but the Widgets page's, which has no top row to name it in,
+ * and Home's, whose own page names no tabs either. Only two screens' Home has a row, with its word.
+ */
 internal fun tabBarWords(categories: List<MenuCategory>, index: Int): TabWords {
-    val worded = categories.indices.filter { categories[it] != MenuCategory.WIDGETS }
+    val worded = categories.indices.filter { categories[it] != MenuCategory.WIDGETS && (categories[it] != MenuCategory.HOME || it == index) }
     return TabWords(worded.map { categories[it].label.uppercase() }, worded.indexOf(index), worded)
 }
 

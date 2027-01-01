@@ -8,13 +8,65 @@ import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 
 class GamesGridTest {
-    private val g = HomeGridGeometry(top = 84f, viewTop = 64f, viewBottom = 436f)
+    private fun list(w: Float, h: Float, rows: Int, art: GridArt = GridArt.LANDSCAPE, tv: Boolean = false, centred: Boolean = false) =
+        ListGridPlan(gamesGridUnits(homeUnits(HomeFrame(w, h, h > w, insetStart = 16f, insetEnd = 16f, edge = 12f, twoLineName = true)), art), rows, details = tv, centred = centred)
 
-    @Test fun onlyTheRowsInViewAndOneEitherSideAreDrawn() {
-        assertEquals(0..3, gamesGridRowsShown(0f, 100, g, tileH = 128f, pitch = 140f))
-        assertEquals(5..10, gamesGridRowsShown(1000f, 100, g, tileH = 128f, pitch = 140f))
-        assertEquals(5..7, gamesGridRowsShown(1000f, 8, g, tileH = 128f, pitch = 140f))
-        assertEquals(IntRange.EMPTY, gamesGridRowsShown(0f, 0, g, tileH = 128f, pitch = 140f))
+    @Test fun a_list_rests_on_whole_rows_clear_of_the_name_and_the_hints() {
+        for ((w, h) in listOf(640f to 436f, 411f to 780f, 1280f to 756f)) for (art in GridArt.entries) {
+            val p = list(w, h, rows = 40, art = art)
+            if (p.peek) continue
+            assertTrue(p.top > p.foot && p.blockEnd <= p.bottom + 8f, "$w x $h $art")
+            assertTrue(p.blockEnd + p.pitch > p.bottom - 2 * (p.top - p.foot), "$w x $h $art: another row fits")
+            // A row out of view to the page's foot, then back up: each only as far as it has to go.
+            assertEquals(1, p.topRow(HomeCell(0, 0, p.page, 4), 0))
+            assertEquals(1, p.topRow(HomeCell(0, 0, 1, 4), 1))
+            assertEquals(40 - p.page, p.topRow(HomeCell(0, 0, 39, 4), 0))
+            assertEquals(p.scrollEnd, p.offset(p.lastTop), 0.01f)
+            assertEquals(3, p.nearestTop(3.4f * p.pitch))
+            assertEquals(4, p.nearestTop(3.6f * p.pitch))
+        }
+    }
+
+    @Test fun the_bottom_fade_eases_in_over_the_hints_while_a_tight_list_moves() {
+        // Two rows that end right over the hints.
+        val u = gamesGridUnits(homeUnits(HomeFrame(427f, 272f, false, insetStart = 20f, insetEnd = 20f, edge = 6f, twoLineName = true)), GridArt.LANDSCAPE)
+        val p = (200..320).map { ListGridPlan(u.copy(h = it.toFloat()), 10) }.first { it.page == 2 }
+        assertTrue(p.blockEnd + u.gap >= p.bottom)
+        assertTrue(p.bottomFade(-p.pitch / 2).let { it[1].first - it[0].first } > 20f)
+        assertTrue(p.bottomFade(0f)[0].first >= p.blockEnd)
+    }
+
+    @Test fun a_short_list_does_not_scroll_and_apps_sit_in_the_middle() {
+        val p = list(640f, 436f, rows = 1)
+        assertEquals(0f, p.scrollEnd); assertEquals(0, p.lastTop)
+        val apps = list(640f, 436f, rows = 1, centred = true)
+        assertEquals(apps.top - apps.foot, apps.bottom - apps.blockEnd, 0.01f)
+    }
+
+    @Test fun a_low_screen_shows_one_whole_row_and_ends_over_the_hints() {
+        val p = (200..260).map { list(480f, it.toFloat(), rows = 10) }.first { it.peek && it.scrollEnd % it.pitch in 24f..it.pitch - 24f }
+        assertTrue(p.peek)
+        assertEquals(1, p.page)
+        assertEquals(p.bottom - HOME_STRIP_MARGIN, p.top + 10 * p.pitch - p.u.gap - p.scrollEnd, 0.01f)
+        // At the end the row cut under the name melts away there; a whole first row is never shaded.
+        assertTrue(p.topFade(p.scrollEnd).last().first - p.foot > 20f)
+        assertEquals(p.topFade(0f), p.topFade(p.pitch))
+    }
+
+    @Test fun two_rows_a_hair_too_tall_are_still_both_in_view() {
+        val u = homeUnits(HomeFrame(1280f, 756f, false, insetStart = 16f, insetEnd = 16f, edge = 12f))
+        val tight = ListGridPlan(u, 10, details = true).let { p -> ListGridPlan(u.copy(h = u.h - (p.bottom - p.foot) + 2 * p.pitch - u.gap - 2f), 10, details = true) }
+        assertEquals(2, tight.page)
+        assertTrue(!tight.peek && tight.blockEnd <= tight.bottom + 8f)
+    }
+
+    @Test fun only_the_rows_near_the_page_are_drawn() {
+        val p = list(640f, 436f, rows = 100)
+        assertEquals(0, p.rowsShown(0f).first)
+        val mid = p.rowsShown(p.offset(50))
+        assertTrue(50 in mid && 50 + p.page in mid && mid.count() <= p.page + 4, "$mid")
+        assertEquals(99, p.rowsShown(p.scrollEnd).last)
+        assertTrue(list(640f, 436f, rows = 0).rowsShown(0f).isEmpty())
     }
 
     @Test fun tileWidthsAndColumnsByArtType() {

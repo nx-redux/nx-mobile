@@ -19,8 +19,8 @@ sealed interface ListArtShown {
  * The List art for the highlighted [e] by Layouts → List art ([art]): Screenshot, the full-screen picture; Mix, that
  * picture in a box on the right, a game without one showing its full-screen picture (the handheld's ROM_findListArt);
  * 3D box art, 2D box art or Wheel, that picture boxed, else the first of 3D → 2D → wheel, else the full-screen
- * picture; None, nothing at all, whatever is highlighted. [shot]: List Home's game's hidden save state's frame
- * ([HomeShot]), its full-screen picture in place of the screenshot.
+ * picture; None, nothing at all, whatever is highlighted. [shot]: List Home's Continue's save frame
+ * ([continueFrame]), its full-screen picture in place of the screenshot.
  */
 internal fun listArtShown(e: Listed?, art: GameListArt, portrait: Boolean, shot: String? = null): ListArtShown {
     if (art == GameListArt.NONE) return ListArtShown.None

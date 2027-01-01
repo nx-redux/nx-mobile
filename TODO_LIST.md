@@ -263,6 +263,18 @@ Stills only: the motion was not looked at.
 - [ ] Docs: Home's page (the Carousel's order, no tab names, Most played gone), Layouts → Home (Show badge, Game
       suggestions, New) and the pictures of Home as a Carousel, List and Minimal.
 
+## Game lists, Consoles and Apps like Home (feat/game-list-grid): checks and docs owed
+
+Unit-tested; looked at on emulators the size of a 3.3" 4:3 handheld, the Nova, a phone both ways and a tablet, and
+on the Nova before the review's fixes.
+
+- [ ] The Fold folded and unfolded, and a real tablet: the Grid of a game list, Consoles and Collections.
+- [ ] Two screens: Home's tab row with HOME in it, the other tabs' without it, and a Grid with its details on the top screen.
+- [ ] A library of thousands of games on the perf build (ui_bench): the Games Grid scrolls without a hitch, flicked and held.
+- [ ] Minimal: a console's name still flies to its list's title, and back.
+- [ ] Docs: the tab row without HOME (and how to go back to Home), the pictures of the Games, Consoles and Apps pages,
+      and Home's pictures: only Continue shows the save's picture.
+
 ## Pinned tools with the games, Carousel text (feat/pinned-tools-group): checks and docs owed
 
 Unit-tested; looked at on emulators the size of the Nova, a 3.3" 4:3 handheld and an upright phone, and on the Nova up

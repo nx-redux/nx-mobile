@@ -80,18 +80,18 @@ data class HomePictures(val urls: List<String>, val trimmed: String?, val tallWi
 internal fun homePictures(row: MainRow.Continue, portrait: Boolean): HomePictures =
     continueFrame(row).let { HomePictures(continuePictures(it, row.entry, portrait), it) }
 
-internal fun gamePictures(e: Listed, shot: String?, portrait: Boolean): HomePictures =
-    HomePictures(listOfNotNull(shot, gameShotBackground(e, portrait), abstractArtFor(e)).distinct(), shot)
+internal fun gamePictures(e: Listed, portrait: Boolean): HomePictures =
+    HomePictures(listOfNotNull(gameShotBackground(e, portrait), abstractArtFor(e)).distinct(), null)
 
 internal fun tilePictures(row: MainRow, portrait: Boolean): HomePictures = when (row) {
-    is MainRow.Pin -> gameTilePictures(row.entry, row.shot, portrait)
-    is MainRow.Shelf -> gameTilePictures(row.entry, row.shot, portrait)
+    is MainRow.Pin -> gameTilePictures(row.entry, portrait)
+    is MainRow.Shelf -> gameTilePictures(row.entry, portrait)
     else -> HomePictures(emptyList(), null)
 }
 
-/** [gamePictures] with [e]'s square art and 2D box art after the save frame [shot]: made for square tiles. */
-internal fun gameTilePictures(e: Listed, shot: String?, portrait: Boolean): HomePictures =
-    HomePictures(listOfNotNull(shot, e.game.squareRef?.value, e.game.box2dRef?.value, gameShotBackground(e, portrait), abstractArtFor(e)).distinct(), shot)
+/** [gamePictures] with [e]'s square art and 2D box art first: made for square tiles. */
+internal fun gameTilePictures(e: Listed, portrait: Boolean): HomePictures =
+    HomePictures(listOfNotNull(e.game.squareRef?.value, e.game.box2dRef?.value, gameShotBackground(e, portrait), abstractArtFor(e)).distinct(), null)
 
 private const val PICTURE_BIAS = -0.2f   // framed at 40% from the top, as Continue's
 

@@ -8,7 +8,6 @@ import com.nxredux.mobile.ui.BoxShown
 import com.nxredux.mobile.ui.DIMMED_ART_DECODE_SHARE
 import com.nxredux.mobile.ui.GridTile
 import com.nxredux.mobile.ui.InfoLine
-import com.nxredux.mobile.ui.MENU_TOP_ROW_ALPHA
 import com.nxredux.mobile.ui.TALL_WIDE_ART_BIAS
 import com.nxredux.mobile.ui.backdropBoxShown
 import com.nxredux.mobile.ui.components.CaptionGlide
@@ -19,7 +18,6 @@ import com.nxredux.mobile.ui.components.ToolIcon
 import com.nxredux.mobile.ui.components.backgroundRequestSize
 import com.nxredux.mobile.ui.components.drawFitTinted
 import com.nxredux.mobile.ui.components.nxPageInset
-import com.nxredux.mobile.ui.components.pageInView
 import com.nxredux.mobile.ui.components.rememberAppIcon
 import com.nxredux.mobile.ui.games.CutOutAspects
 import com.nxredux.mobile.ui.games.backdropFocusAlpha
@@ -46,11 +44,6 @@ import com.nxredux.mobile.ui.theme.LocalNxFont
 import com.nxredux.mobile.ui.theme.NxTextSizes
 import com.nxredux.mobile.ui.theme.nxSelectionBlockFacts
 import com.nxredux.mobile.ui.theme.nxSelectionName
-import androidx.compose.runtime.mutableFloatStateOf
-import androidx.compose.runtime.mutableIntStateOf
-import androidx.compose.runtime.DisposableEffect
-import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.animation.Crossfade
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.EaseInOutCubic
@@ -499,12 +492,6 @@ internal fun NxAmbientBackdrop(
     modifier: Modifier = Modifier,
 ) {
     val ground = LocalNxColors.current.background
-    val edges = LocalRowEdges.current
-    val hasBackdrop = current != null || peeking != null
-    DisposableEffect(edges, hasBackdrop) {
-        if (hasBackdrop) edges.backdrops++
-        onDispose { if (hasBackdrop) edges.backdrops-- }
-    }
     val layers = remember { mutableStateListOf<BackdropTarget>() }
     if (current != null && current !in layers) layers.add(current)
     if (peeking != null && peeking !in layers) layers.add(peeking)
@@ -587,13 +574,6 @@ internal fun NxAmbientBackdrop(
 @Composable
 fun NxBackdropPicture(url: String?, modifier: Modifier = Modifier, tallWide: Boolean = false) {
     val ground = LocalNxColors.current.background
-    val edges = LocalRowEdges.current
-    // Counted only while its page can be seen: the main menu keeps its other tabs composed, hidden.
-    val inView = pageInView()
-    DisposableEffect(edges, inView) {
-        if (inView) edges.backdrops++
-        onDispose { if (inView) edges.backdrops-- }
-    }
     // Black first; the url a frame later, so it fades in. Each picture keeps its own placing while it crossfades out.
     var target by remember { mutableStateOf<Pair<String, Boolean>?>(null) }
     LaunchedEffect(url, tallWide) {
@@ -630,31 +610,6 @@ fun NxBackdropPicture(url: String?, modifier: Modifier = Modifier, tallWide: Boo
 
 /** The Backdrop picture's opacity between the rows: on black, as a dim of 85%. */
 internal const val BACKDROP_OPACITY = 0.15f
-
-/**
- * Where the top row's ground ends, window px ([MenuTopRow] reports it): the page's top fade starts on that pixel
- * ([HomeTopFade]). [backdrops]: Backdrop pictures in view now ([NxBackdropPicture]), which lighten the rows ([rowGroundAlpha]).
- */
-class RowEdges {
-    var topRowFoot by mutableFloatStateOf(Float.NaN)
-    var backdrops by mutableIntStateOf(0)
-}
-
-/**
- * The top and bottom rows' ground and their fades' row end: black at [MENU_TOP_ROW_ALPHA], or [BACKDROP_ROW_ALPHA] over a
- * Backdrop picture so the picture still shows through the rows; it eases between the two as a Backdrop page comes or goes.
- */
-@Composable
-internal fun rowGroundAlpha(): Float {
-    val target = if (LocalRowEdges.current.backdrops > 0) BACKDROP_ROW_ALPHA else MENU_TOP_ROW_ALPHA
-    return animateFloatAsState(target, tween(BACKDROP_FADE_MS, easing = BackdropFadeEasing), label = "rowGround").value
-}
-
-/** The rows' ground over a Backdrop picture ([rowGroundAlpha]). */
-internal const val BACKDROP_ROW_ALPHA = 0.5f
-
-/** The launcher's [RowEdges], one for its pages. */
-val LocalRowEdges = staticCompositionLocalOf { RowEdges() }
 
 /**
  * The Backdrop style: a frameless row with the selection full size in the centre, the others smaller and fading with

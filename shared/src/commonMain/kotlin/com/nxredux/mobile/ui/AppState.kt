@@ -115,10 +115,8 @@ import com.nxredux.mobile.ui.keyboard.KeyPos
 import com.nxredux.mobile.ui.keyboard.PromptSpec
 import com.nxredux.mobile.ui.keyboard.TextEntry
 import com.nxredux.mobile.ui.keyboard.TextEntryController
-import com.nxredux.mobile.ui.layouts.HomeFace
 import com.nxredux.mobile.ui.layouts.HomeFrame
 import com.nxredux.mobile.ui.layouts.LauncherChrome
-import com.nxredux.mobile.ui.layouts.homeUnits
 import com.nxredux.mobile.ui.layouts.launcherChromeFor
 import com.nxredux.mobile.ui.pad.NxButton
 import com.nxredux.mobile.ui.topscreen.TopDetails
@@ -979,10 +977,9 @@ class AppState(
         }
     }
 
-    /** [games]' hidden save state frames by path ([UserDataStore.hiddenStateShot]); an Android game has none. */
-    private suspend fun homeShots(games: List<Listed>): Map<String, String> =
-        games.distinctBy { it.game.path }.filter { !it.system.android && !it.system.unassigned }
-            .mapNotNull { e -> deps.userData.hiddenStateShot(e.system.tag, e.game.fileName)?.let { e.game.path to it } }.toMap()
+    /** [e]'s hidden save state's frame ([UserDataStore.hiddenStateShot]); an Android game has none. */
+    private suspend fun homeShot(e: Listed): String? =
+        if (e.system.android || e.system.unassigned) null else deps.userData.hiddenStateShot(e.system.tag, e.game.fileName)
 
     private suspend fun buildMainRows() {
         pins = deps.userData.readPins()
@@ -1006,12 +1003,9 @@ class AppState(
         val playedGames = resolveDistinct(lookup, recents.map { it.path })
         val played = recents.map { it.path }.toSet() + playedGames.map { it.game.path }
         val pinned = resolveDistinct(lookup, pins.map { it.path }) + androidPinned()
-        // Each game's hidden save state's frame (Save & Quit's), for Continue, the pins and the new games already played: only
-        // a played game has one, so the recents and the pins are every candidate.
-        val shots = homeShots(listOfNotNull(lastGame) + pinned + playedGames)
-        val last = lastGame?.let { e -> MainRow.Continue(e, deps.userData.resumeInfo(e.system.tag, e.game.fileName), shots[e.game.path]) }
+        val last = lastGame?.let { e -> MainRow.Continue(e, deps.userData.resumeInfo(e.system.tag, e.game.fileName), homeShot(e)) }
         if (last == null || deps.settings.showGameSuggestions) picksCache.prepare(systemsCache, deps.calendar.dayStart(clockNow()), allGames(), deps.compute)
-        val inputs = HomeInputs(last, pinned, pinnedToolRows(toolPins, tools + homeOnlyAppRows(tools)), played, shots, playedGames.filterNot { it.game.path == lastGame?.game?.path })
+        val inputs = HomeInputs(last, pinned, pinnedToolRows(toolPins, tools + homeOnlyAppRows(tools)), played, playedGames.filterNot { it.game.path == lastGame?.game?.path })
         val built = homeTab.homeFor(kidsUi.kidsHomeInputs(inputs))   // the stats as they are now, after the reads
         homeTab.homeInputs = inputs
         allMenuTabs = menuTabsWith(built, homeTab.homeRows(built), lookup, tools)

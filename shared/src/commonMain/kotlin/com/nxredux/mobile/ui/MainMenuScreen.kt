@@ -6,8 +6,6 @@ import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.PathFillType
 import androidx.compose.ui.graphics.Path
 import androidx.compose.foundation.Canvas
-import androidx.compose.ui.layout.boundsInWindow
-import androidx.compose.ui.layout.onGloballyPositioned
 import com.nxredux.mobile.scraper.StoredGameInfo
 import com.nxredux.mobile.settings.CarouselArt
 import com.nxredux.mobile.settings.MenuCategory
@@ -60,7 +58,6 @@ import com.nxredux.mobile.ui.layouts.HomeSheetUi
 import com.nxredux.mobile.ui.layouts.LayoutGlyphSpec
 import com.nxredux.mobile.ui.layouts.LocalBottomHints
 import com.nxredux.mobile.ui.layouts.LocalLauncherChrome
-import com.nxredux.mobile.ui.layouts.LocalRowEdges
 import com.nxredux.mobile.ui.layouts.LocalTopRow
 import com.nxredux.mobile.ui.layouts.MinimalSelected
 import com.nxredux.mobile.ui.layouts.HomeCards
@@ -72,7 +69,6 @@ import com.nxredux.mobile.ui.layouts.TabCarouselScreen
 import com.nxredux.mobile.ui.layouts.TabGridScreen
 import com.nxredux.mobile.ui.layouts.TitleShown
 import com.nxredux.mobile.ui.layouts.mainMenuBodyChrome
-import com.nxredux.mobile.ui.layouts.rowGroundAlpha
 import com.nxredux.mobile.ui.pad.LocalInSkin
 import com.nxredux.mobile.ui.pad.LocalPortrait
 import com.nxredux.mobile.ui.pad.LocalWindowSize
@@ -304,11 +300,6 @@ internal fun MenuTopRow(
     if (!LocalTopRow.current) return
     val inset = nxPageInset()
     val longPress = onTabMenu?.let { f -> Modifier.pointerInput(f) { detectTapGestures(onLongPress = { f() }) } } ?: Modifier
-    val edges = LocalRowEdges.current
-    Box(
-        Modifier.pageFixed().fillMaxWidth().height(menuEdge() + menuBarHeight()).background(LocalNxColors.current.background.copy(alpha = rowGroundAlpha()))   // role: top tab row ground over backdrop
-            .onGloballyPositioned { edges.topRowFoot = it.boundsInWindow().bottom },
-    )
     Box(
         modifier.pageFixed().fillMaxWidth().offset(y = -menuTopLift()).padding(top = menuTopWordsTop()).height(menuBarHeight())
             .padding(end = menuTopWordsEnd(iconCount, inset.end) - inset.end),
