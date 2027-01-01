@@ -45,6 +45,8 @@ class GameProcessControl(
     private val sleep: (Long) -> Unit,
     private val heartbeat: () -> String?,
     private val gameProcessListed: () -> Boolean,
+    /** Keeps the game process out of Android's cached apps ([GameInUseService]); what it returns lets go. */
+    private val holdInUse: (allProcessors: Boolean) -> () -> Unit,
 ) {
     enum class Decision { START, BROUGHT_BACK }
 
@@ -53,10 +55,15 @@ class GameProcessControl(
         if (live.canBringBack(session) && bringToFront()) return Decision.BROUGHT_BACK
         NxLog.i(TAG_LOG, "ending the game process ${live.pid} before the next launch")
         val another = live.gamePath == null || live.gamePath != session.gamePath
-        sendEnd(session.fromSwitcher && another)
-        if (!awaitEnd(live.pid)) {
-            killPid(live.pid)
-            awaitGone(live.pid, KILL_WAIT_MS)   // a kill is asynchronous: its memory should be back before the next core loads
+        val letGo = holdInUse(live.coreId != PROCESSOR_BOUND_CORE)
+        try {
+            sendEnd(session.fromSwitcher && another)
+            if (!awaitEnd(live.pid)) {
+                killPid(live.pid)
+                awaitGone(live.pid, KILL_WAIT_MS)   // a kill is asynchronous: its memory should be back before the next core loads
+            }
+        } finally {
+            letGo()
         }
         awaitUnlisted()
         return Decision.START
@@ -105,6 +112,8 @@ class GameProcessControl(
         const val CAP_MS = 60_000L
         private const val KILL_WAIT_MS = 1_000L
         private const val UNLISTED_WAIT_MS = 2_000L
+        /** ARMSX2 plans its threads anew when a paused game is given more processors, and can crash in its last save. */
+        private const val PROCESSOR_BOUND_CORE = "armsx2"
 
         fun of(context: Context): GameProcessControl {
             val app = context.applicationContext
@@ -120,6 +129,7 @@ class GameProcessControl(
                 sleep = { Thread.sleep(it) },
                 heartbeat = GameHeartbeat.reader(app),
                 gameProcessListed = { gameProcessListed(app) },
+                holdInUse = { allProcessors -> GameInUseService.hold(app, allProcessors) },
             )
         }
 
