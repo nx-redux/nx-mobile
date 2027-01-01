@@ -91,10 +91,10 @@ private const val SHELF_DAY_MS = 86_400_000L
 
 /**
  * The games of [library] first seen within [HOME_NEW_DAYS] before [now], never after it (a wrong clock, a copied file):
- * newest first, then by name. No Unassigned or Android game.
+ * newest first, then by name. No Unassigned, Android or finished game.
  */
 internal fun homeNewGames(library: List<Listed>, now: Long): List<Listed> = library
-    .filter { g -> !g.system.unassigned && !g.system.android && g.game.firstSeen?.let { (now - it) in 0..HOME_NEW_DAYS * SHELF_DAY_MS } == true }
+    .filter { g -> !g.system.unassigned && !g.system.android && !g.game.marks.finished && g.game.firstSeen?.let { (now - it) in 0..HOME_NEW_DAYS * SHELF_DAY_MS } == true }
     .distinctBy { it.game.path }
     .sortedWith(compareByDescending<Listed> { it.game.firstSeen }.thenBy { it.shown.lowercase() })
 

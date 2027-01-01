@@ -45,7 +45,7 @@ class AppStateContextMenuTest : AppStateRig() {
         state.onButton(NxButton.MENU)
         val menu = assertIs<Screen.Games>(state.screen.value).menu!!
         assertEquals("Mario", menu.entry!!.game.shownName)
-        assertEquals(listOf(ContextKind.PIN, ContextKind.ADD_TO_COLLECTION, ContextKind.HIDE, ContextKind.RENAME, ContextKind.GAME_SETTINGS, ContextKind.EMULATOR), menu.items.map { it.kind })
+        assertEquals(listOf(ContextKind.PIN, ContextKind.FAVOURITE, ContextKind.FINISH, ContextKind.ADD_TO_COLLECTION, ContextKind.HIDE, ContextKind.RENAME, ContextKind.GAME_SETTINGS, ContextKind.EMULATOR), menu.items.map { it.kind })
         state.onButton(NxButton.B)
         choose(state, ContextKind.EMULATOR)              // open the Emulator submenu
         assertEquals(listOf("GBA", "MGBA"), assertIs<Screen.Games>(state.screen.value).menu!!.sub!!.values)

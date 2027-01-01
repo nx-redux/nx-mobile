@@ -34,6 +34,7 @@ import com.nxredux.mobile.ui.components.NX_PILL_PAD
 import com.nxredux.mobile.ui.components.NX_SCROLL_FADE
 import com.nxredux.mobile.ui.components.NxKeepInView
 import com.nxredux.mobile.ui.components.NxKeepInViewEffect
+import com.nxredux.mobile.ui.components.NxNameTailRow
 import com.nxredux.mobile.ui.components.NxPillLazyList
 import com.nxredux.mobile.ui.components.NxRow
 import com.nxredux.mobile.ui.components.NxTagPill
@@ -48,6 +49,7 @@ import com.nxredux.mobile.ui.components.nxRowTap
 import com.nxredux.mobile.ui.components.nxScrollFade
 import com.nxredux.mobile.ui.components.nxTagRowHeight
 import com.nxredux.mobile.ui.components.nxTagSize
+import com.nxredux.mobile.ui.components.tail
 import com.nxredux.mobile.ui.firstGenre
 import com.nxredux.mobile.ui.games.CLOCK
 import com.nxredux.mobile.ui.games.TROPHY
@@ -165,7 +167,9 @@ internal fun MainListBody(
                                 modifier = if (selected) Modifier.basicMarquee() else Modifier,
                             )
                         },
-                        tag = name.tag?.let { t -> { NxTagPill(t, onAccentPill = lit, rowHeight = tagRow) } },
+                        tag = name.tail?.let { t ->
+                            { NxNameTailRow(t, nameSize, if (lit) colors.onAccent else colors.inkName) { NxTagPill(it, onAccentPill = lit, rowHeight = tagRow) } }
+                        },
                         gap = nxTagSize(tagRow).gap,
                     )
                 }

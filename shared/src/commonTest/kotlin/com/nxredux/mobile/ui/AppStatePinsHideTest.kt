@@ -1,6 +1,7 @@
 package com.nxredux.mobile.ui
 
 import com.nxredux.mobile.library.FakeRomsSource
+import com.nxredux.mobile.library.GameMarks
 import com.nxredux.mobile.library.ensurePath
 import com.nxredux.mobile.library.path
 import com.nxredux.mobile.runner.ContentRef
@@ -43,6 +44,62 @@ class AppStatePinsHideTest : AppStateRig() {
         bare.load()
         assertEquals(listOf("games", "GB", "GBA", "NDS", "tools"), rowKinds(bare))   // no resolvable recent, no Collections folder, no pins
         assertEquals(listOf<MainRow>(MainRow.AllGames), bare.screen.value.homeRows.filterNot { it is MainRow.Shelf })
+    }
+
+    @Test fun a_finished_game_leaves_home_keeps_its_list_and_returns_when_played() = runTest {
+        val data = FakeUserData(recents = listOf(Recent(tetris), Recent(mario)), pins = listOf(Shortcut(tetris, "Tetris"), Shortcut(mk, "MK")))
+        val state = state(MemorySettings(ContentRef("Home")), data = data, runner = RecordingRunner())
+        state.load()
+        choose(state, ContextKind.FINISH); advanceUntilIdle()   // on Continue
+        assertEquals(mapOf(tetris to GameMarks(finished = true)), data.marks)
+        assertEquals(listOf(mario), data.recents.map { it.path })
+        assertEquals(listOf(mk), data.pins.map { it.path })
+        assertEquals("Mario", assertIs<MainRow.Continue>(state.screen.value.homeRows[0]).entry.game.shownName)
+        assertTrue(state.screen.value.homeRows.none { it.listed()?.game?.path == tetris })
+        val gb = assertIs<Screen.Systems>(state.screen.value).systems.first { it.tag == "GB" }
+        state.openSystem(gb)
+        val list = assertIs<Screen.Games>(state.screen.value)
+        assertTrue(list.entries.single { it.game.path == tetris }.game.marks.finished)
+        state.select(list.entries.indexOfFirst { it.game.path == tetris }); state.openSelected(); advanceUntilIdle()
+        state.back(); state.goHome(); advanceUntilIdle()
+        assertEquals("Tetris", assertIs<MainRow.Continue>(state.screen.value.homeRows[0]).entry.game.shownName)
+    }
+
+    @Test fun a_finish_whose_pin_could_not_be_saved_still_shows_its_check() = runTest {
+        val data = object : FakeUserData(pins = listOf(Shortcut(tetris, "Tetris"))) {
+            override suspend fun writePins(list: List<Shortcut>) = false
+        }
+        val state = state(MemorySettings(ContentRef("Home")), data = data)
+        state.load()
+        state.openSystem(assertIs<Screen.Systems>(state.screen.value).systems.first { it.tag == "GB" })
+        fun entries() = assertIs<Screen.Games>(state.screen.value).entries
+        state.select(entries().indexOfFirst { it.game.path == tetris })
+        choose(state, ContextKind.FINISH); advanceUntilIdle()
+        assertEquals("Could not save the pin", state.error.value)
+        assertTrue(entries().single { it.game.path == tetris }.game.marks.finished)
+    }
+
+    @Test fun a_favourite_leads_its_list_with_the_row_on_it_and_a_failed_save_changes_nothing() = runTest {
+        val data = FakeUserData()
+        val state = state(MemorySettings(ContentRef("Home")), data = data)
+        state.load()
+        state.onButton(NxButton.R1); advanceUntilIdle()   // the Games tab
+        val before = assertIs<Screen.Games>(state.screen.value).entries
+        val last = before.last().game.path
+        state.select(before.lastIndex)
+        data.failWrites = true
+        choose(state, ContextKind.FAVOURITE); advanceUntilIdle()
+        assertEquals(before, assertIs<Screen.Games>(state.screen.value).entries)
+        assertEquals("Could not save the mark", state.error.value)
+        state.dismissError()
+        data.failWrites = false
+        choose(state, ContextKind.FAVOURITE); advanceUntilIdle()
+        val after = assertIs<Screen.Games>(state.screen.value).entries
+        assertEquals(last, after.first().game.path)
+        assertEquals(0, state.selection.value.index)
+        choose(state, ContextKind.UNFAVOURITE); advanceUntilIdle()
+        assertEquals(before, assertIs<Screen.Games>(state.screen.value).entries)
+        assertEquals(emptyMap(), data.marks)
     }
 
     @Test fun a_pin_rows_menu_button_opens_its_menu() = runTest {

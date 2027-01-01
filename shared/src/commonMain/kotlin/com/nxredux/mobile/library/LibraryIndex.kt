@@ -154,8 +154,8 @@ internal fun List<IndexedSystem>.inLibraryOrder(): List<IndexedSystem> {
 /** Game-list order: by shown name, ignoring case; stable for equal names. */
 internal fun List<IndexedGame>.inNameOrder(): List<IndexedGame> = sortedBy { it.name.lowercase() }
 
-/** The lists the UI shows, minus games whose [GamePath] is in [hidden]. Pure (no source): the core comes from the tag. */
-fun LibraryIndex.toSystems(hidden: Set<String> = emptySet()): List<SystemFolder> = systems.map { s ->
+/** The lists the UI shows, minus games whose [GamePath] is in [hidden], with their [marks] by game path. Pure (no source): the core comes from the tag. */
+fun LibraryIndex.toSystems(hidden: Set<String> = emptySet(), marks: Map<String, GameMarks> = emptyMap()): List<SystemFolder> = systems.map { s ->
     SystemFolder(
         displayName = s.displayName,
         tag = s.tag,
@@ -175,6 +175,7 @@ fun LibraryIndex.toSystems(hidden: Set<String> = emptySet()): List<SystemFolder>
                 badge = g.shownBadge,
                 msuSet = g.badge,
                 badgeChoice = g.badgeChoice,
+                marks = if (marks.isEmpty()) GameMarks.NONE else marks[GamePath.of(GameRef(g.source, g.dir, g.file))] ?: g.hiddenCopies.firstNotNullOfOrNull(marks::get) ?: GameMarks.NONE,
             )
         },
         artRef = s.art?.let { ContentRef(it) },
@@ -216,8 +217,8 @@ fun LibraryIndex.keptFor(home: ContentRef): LibraryIndex? =
     if (this.home == home.value) copy(away = null) else away?.takeIf { it.home == home.value }
 
 /** As the handheld: empty consoles (hidden games included) and coreless ones are hidden; Unassigned shows whenever the index has a visible game in it. */
-fun LibraryIndex.playableSystems(hidden: Set<String> = emptySet()): List<SystemFolder> =
-    toSystems(hidden).filter { it.gameCount > 0 && (it.core != null || it.unassigned) }
+fun LibraryIndex.playableSystems(hidden: Set<String> = emptySet(), marks: Map<String, GameMarks> = emptyMap()): List<SystemFolder> =
+    toSystems(hidden, marks).filter { it.gameCount > 0 && (it.core != null || it.unassigned) }
 
 /** [game] shown as [name], its console re-sorted. Unchanged (same instance) when [game] is not in the index. Subtitles refresh on the next rescan. */
 fun LibraryIndex.rename(game: GameEntry, name: String): LibraryIndex {

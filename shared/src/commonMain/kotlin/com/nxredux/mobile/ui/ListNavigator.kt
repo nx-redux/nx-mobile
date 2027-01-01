@@ -55,12 +55,14 @@ internal class ListNavigator(
     /**
      * L1 / R1 on a console's game list, L2 / R2 on the Games tab, every layout: the previous ([step] -1) / next (1)
      * letter's first game ([ListJumps.letter]), a held key's repeat jumping on. Only a console's list and the Games tab
-     * are in name order: Recently Played, a collection, Hidden and a search's results are not, so there they do nothing.
+     * are in name order (their favourites first, one run): Recently Played, a collection, Hidden and a search's results are not, so there they do nothing.
      */
     fun letterJump(s: Screen.Games, step: Int) {
         if (s.source !is ListSource.Console && !s.isTab) return
         val sel = _selection.value
-        val next = ListJumps.letter(s.entries.map { it.shown }, sel.index, step)
+        // A Download Play row stands before them.
+        val favourites = s.entries.indexOfFirst { it.game.marks.favourite }.let { if (it < 0) IntRange.EMPTY else it..s.entries.indexOfLast { e -> e.game.marks.favourite } }
+        val next = ListJumps.letter(s.entries.map { it.shown }, sel.index, step, lead = favourites)
         if (next != sel.index) { _selection.value = sel.copy(index = next); host.refreshResume() }
     }
 

@@ -103,6 +103,7 @@ class NxPaths(
         const val SHORTCUTS = ".userdata/$PLATFORM/shortcuts.txt"
         const val HIDDEN = ".userdata/$PLATFORM/hidden.txt"
         const val BADGES = ".userdata/$PLATFORM/badges.txt"
+        const val MARKS = ".userdata/$PLATFORM/marks.txt"
     }
 }
 

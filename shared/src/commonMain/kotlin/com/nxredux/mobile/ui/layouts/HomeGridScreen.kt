@@ -1,5 +1,6 @@
 package com.nxredux.mobile.ui.layouts
 
+import com.nxredux.mobile.library.GameMarks
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.rememberSplineBasedDecay
 import androidx.compose.animation.core.Spring
@@ -31,6 +32,7 @@ import com.nxredux.mobile.ui.games.groupedGames
 import com.nxredux.mobile.ui.games.homeGridFacts
 import com.nxredux.mobile.ui.games.homeDetailsName
 import com.nxredux.mobile.ui.games.homeNameLine
+import com.nxredux.mobile.ui.homeMarks
 import com.nxredux.mobile.ui.menuTopWordsEnd
 import com.nxredux.mobile.ui.theme.NxMotion
 import kotlinx.coroutines.CoroutineStart
@@ -132,10 +134,10 @@ internal fun HomeGridScreen(
                 HomeLitSquare(i, selection) { lit ->
                     val tint = homeArtTint(mode, lit, focus?.let { c.row < it.row + it.rows && it.row < c.row + c.rows } == true)
                     when (row) {
-                        is MainRow.Continue -> HomeGameTile(remember(row, portrait) { homePictures(row, portrait) }, lit, tint, held(), at)
+                        is MainRow.Continue -> HomeGameTile(remember(row, portrait) { homePictures(row, portrait) }, lit, tint, held(), at, row.entry.homeMarks)
                         is MainRow.Pin, is MainRow.Shelf ->
-                            if (u.landscape) row.listed()?.let { LandscapeGameTile(it, lit, tint, at) }
-                            else HomeGameTile(remember(row, portrait) { tilePictures(row, portrait) }, lit, tint, held(), at)
+                            if (u.landscape) row.listed()?.let { LandscapeGameTile(it, lit, tint, at, it.homeMarks) }
+                            else HomeGameTile(remember(row, portrait) { tilePictures(row, portrait) }, lit, tint, held(), at, row.listed()?.homeMarks ?: GameMarks.NONE)
                         MainRow.PickAGame -> HomeWelcomeCard(view.libraryGames, lit, at)
                         MainRow.MonthCard -> view.strip?.let { HomeMonthCard(it, ctx.monthCells, lit, at) }
                         MainRow.ShowOthers -> HomeActionCard(row, SHOW_OTHERS, "Swap picks", lit, at)

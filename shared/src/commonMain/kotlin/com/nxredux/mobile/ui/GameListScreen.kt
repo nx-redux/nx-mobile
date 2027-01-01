@@ -103,13 +103,13 @@ internal fun listShowsConsoleTag(source: ListSource): Boolean = source == ListSo
 
 /**
  * A game list's List rows: each game's name, its second line (a mixed list's console tag with [showTag], else an extra
- * copy's folder) and its badge as the row's tag.
+ * copy's folder), its badge as the row's tag and its marks.
  */
 internal fun gameListRows(entries: List<Listed>, showTag: Boolean): List<NxRow> =
-    entries.map { NxRow(it.shown, secondary = if (showTag) tagLine(it) else it.game.subtitle, tag = it.game.badge) }
+    entries.map { NxRow(it.shown, secondary = if (showTag) tagLine(it) else it.game.subtitle, tag = it.game.badge, marks = it.game.marks) }
 
-/** A game list's Minimal names: the name and the badge alone (Minimal shows nothing else), the badge as List's rows carry it. */
-internal fun gameMinimalRows(entries: List<Listed>): List<NxRow> = entries.map { NxRow(it.shown, tag = it.game.badge) }
+/** A game list's Minimal names: the name, the badge and the marks alone (Minimal shows nothing else), as List's rows carry it. */
+internal fun gameMinimalRows(entries: List<Listed>): List<NxRow> = entries.map { NxRow(it.shown, tag = it.game.badge, marks = it.game.marks) }
 
 /**
  * Game list screen (Games tab, console/collection lists, search, and hidden list).

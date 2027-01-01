@@ -1,5 +1,6 @@
 package com.nxredux.mobile.ui
 
+import com.nxredux.mobile.library.GameMarks
 import com.nxredux.mobile.library.FakeRomsSource
 import com.nxredux.mobile.library.GameDataRenamer
 import com.nxredux.mobile.library.LibraryIndexCodec
@@ -36,6 +37,9 @@ class AppStatePlaylistTest {
         override suspend fun writePins(list: List<Shortcut>): Boolean { pins = list; return true }
         override suspend fun readHidden() = hidden
         override suspend fun writeHidden(list: List<String>): Boolean { hidden = list; return true }
+        var marks = mapOf(FF7_DISC1 to GameMarks(favourite = true))
+        override suspend fun readMarks() = marks
+        override suspend fun writeMarks(marks: Map<String, GameMarks>): Boolean { this.marks = marks; return true }
         override suspend fun readBadges() = badges
         override suspend fun writeBadges(choices: Map<String, String>): Boolean { badges = choices; return true }
         override suspend fun resumeInfo(tag: String, fileName: String) = ResumeInfo.NONE
@@ -77,6 +81,7 @@ class AppStatePlaylistTest {
         assertEquals(listOf(ff7, "/Roms/Sony PlayStation (PS)/Crash.chd"), data.recents.map { it.path })
         assertEquals(listOf(Shortcut(ff7, "FF7")), data.pins)
         assertEquals(mapOf(ff7 to "Hack"), data.badges)
+        assertEquals(mapOf(ff7 to GameMarks(favourite = true)), data.marks)
         assertEquals(true, src.readText(ContentRef("$ps/systems.txt"))!!.contains("FF7.m3u\tPSX"))
         assertEquals(true, src.readText(ContentRef("$ps/map.txt"))!!.contains("FF7.m3u\tFinal Fantasy VII"))
         assertEquals(listOf("Crash.png", "FF7.png"), src.listChildren(ContentRef("$ps/.media/boxart")).map { it.name }.sorted())

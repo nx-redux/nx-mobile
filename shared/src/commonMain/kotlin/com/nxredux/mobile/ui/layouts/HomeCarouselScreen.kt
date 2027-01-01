@@ -2,6 +2,7 @@ package com.nxredux.mobile.ui.layouts
 
 import com.nxredux.mobile.ui.components.LocalCarouselWhole
 import com.nxredux.mobile.ui.components.LocalNxTapOpens
+import com.nxredux.mobile.ui.homeMarks
 import com.nxredux.mobile.ui.homeStripRow
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
@@ -269,11 +270,11 @@ internal fun HomeCarouselScreen(
                     remember(items, cards, art) {
                         cards.map(items) { r ->
                             // Every other card as a game's: beside the selection the row dims what is not one, which sinks a grey card into the page.
-                            r.listed()?.let { gameGridTiles(listOf(it), art).first() } ?: GridTile.Game(null, "")
+                            r.listed()?.let { gameGridTiles(listOf(it), art).first().copy(marks = it.homeMarks) } ?: GridTile.Game(null, "")
                         }
                     }
                 },
-                games = { remember(items, cards, art) { cards.map(items) { r -> r.listed()?.let { backdropGames(listOf(it), art).first() } ?: BackdropGame(null, null, "", art = art) } } },
+                games = { remember(items, cards, art) { cards.map(items) { r -> r.listed()?.let { backdropGames(listOf(it), art).first().copy(marks = it.homeMarks) } ?: BackdropGame(null, null, "", art = art) } } },
                 selection = card,
                 onSelect = selectCard, onOpen = openCard, onLongPress = pressCard,
                 captionTitle = title, captionInfo = info, captionLine = line, captionBadge = badge,

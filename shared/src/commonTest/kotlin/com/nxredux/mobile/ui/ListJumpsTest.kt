@@ -36,6 +36,18 @@ class ListJumpsTest {
         assertEquals(0, ListJumps.letter(names, 0, -1))
     }
 
+    @Test fun the_favourites_ahead_of_the_list_are_one_group() {
+        val led = listOf("Zelda", "Contra", "Aero") + names
+        assertEquals(3, ListJumps.letter(led, 0, 1, lead = 0..2))
+        assertEquals(3, ListJumps.letter(led, 1, 1, lead = 0..2))
+        assertEquals(0, ListJumps.letter(led, 3, -1, lead = 0..2))
+        assertEquals(5, ListJumps.letter(led, 3, 1, lead = 0..2))
+        assertEquals(1, ListJumps.letter(listOf("Aero", "Advance Wars"), 0, 1, lead = 0..0))   // the same letter on both sides
+        // A row before them (Download Play) is a run of its own.
+        assertEquals(1, ListJumps.letter(listOf("Download Play") + led, 0, 1, lead = 1..3))
+        assertEquals(1, ListJumps.letter(listOf("Download Play") + led, 4, -1, lead = 1..3))
+    }
+
     @Test fun an_empty_list_or_a_row_out_of_range_stays() {
         assertEquals(0, ListJumps.letter(emptyList(), 0, 1))
         assertEquals(12, ListJumps.letter(names, 12, 1))

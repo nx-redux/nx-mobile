@@ -43,6 +43,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
+import com.nxredux.mobile.library.GameMarks
 import com.nxredux.mobile.ui.theme.LocalNxColors
 import com.nxredux.mobile.ui.theme.LocalNxFont
 import com.nxredux.mobile.ui.theme.NxColors
@@ -64,6 +65,8 @@ data class NxRow(
     /** Trailing `›` inside the row pill (context-menu items that open a submenu, prompt, or screen). */
     val chevron: Boolean = false,
     val state: Boolean = false,
+    /** A game's marks, glyphs after the label and the [tag]. */
+    val marks: GameMarks = GameMarks.NONE,
 )
 
 /** Aim for ~this physical row height on any display; the row count follows from the list height. A rich row targets 1.5x this. */
@@ -198,10 +201,10 @@ private fun NxListRow(
         // The pill itself is drawn once behind the list (nxPillGlide); the row reports its pill-content size.
         val textModifier = Modifier.nxPillSize(glide, i)
             .padding(horizontal = style.pillPad, vertical = style.rowHeight * NX_PILL_PAD)
-        val tag = row.tag
+        val tail = row.tail
         val icon = row.icon
         if (row.state && row.secondary != null) NxListRowState(row, row.secondary, selected, lit, style, textModifier)
-        else if (tag == null && icon == null && !row.chevron) NxListRowLabel(row, selected, lit, style, textModifier)
+        else if (tail == null && icon == null && !row.chevron) NxListRowLabel(row, selected, lit, style, textModifier)
         else Row(
             textModifier.then(if (style.word != null && row.chevron) Modifier.fillMaxWidth() else Modifier)
                 .alpha(if (row.enabled) 1f else NX_DISABLED_ALPHA),   // role: a disabled row
@@ -210,11 +213,16 @@ private fun NxListRow(
             if (icon != null) NxRowIcon(icon, lit, style)
             // The pill wraps the icon, the label, the tag and any chevron; the label alone scrolls (marquee) or ellipsizes in what's left.
             NxListRowLabel(row.copy(enabled = true), selected, lit, style, Modifier.weight(1f, fill = style.word != null && row.chevron))
-            if (tag != null) {
+            if (tail != null) {
                 // A word list's label keeps a whole line of its own ([NxListRowLabel]).
                 val tagRow = nxTagRowHeight(style.listFont, LocalDensity.current, if (style.word != null) style.listFont * NX_WORD_LINE else TextUnit.Unspecified)
                 Spacer(Modifier.width(nxTagSize(tagRow).gap))
-                NxTagPill(tag, onAccentPill = lit, colors = style.colors, rowHeight = tagRow)
+                val ink = when {
+                    lit -> style.colors.onAccent
+                    selected && style.word != null -> style.word
+                    else -> style.rest
+                }
+                NxNameTailRow(tail, style.listFont, ink) { NxTagPill(it, onAccentPill = lit, colors = style.colors, rowHeight = tagRow) }
             }
             if (row.chevron) {
                 Spacer(Modifier.width(8.dp))

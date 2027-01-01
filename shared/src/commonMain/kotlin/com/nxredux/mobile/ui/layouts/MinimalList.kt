@@ -77,6 +77,8 @@ import com.nxredux.mobile.ui.components.Hint
 import com.nxredux.mobile.ui.components.ItemSlots
 import com.nxredux.mobile.ui.components.LocalNxTapOpens
 import com.nxredux.mobile.ui.components.NX_SCROLL_FADE
+import com.nxredux.mobile.ui.components.NxNameTail
+import com.nxredux.mobile.ui.components.NxNameTailRow
 import com.nxredux.mobile.ui.components.NxRow
 import com.nxredux.mobile.ui.components.NxScreenScaffold
 import com.nxredux.mobile.ui.components.NxTagKind
@@ -90,10 +92,11 @@ import com.nxredux.mobile.ui.components.nxPageInset
 import com.nxredux.mobile.ui.components.nxTagPlaceholder
 import com.nxredux.mobile.ui.components.nxTagRowHeight
 import com.nxredux.mobile.ui.components.nxTagSize
-import com.nxredux.mobile.ui.components.nxTagWidthPx
+import com.nxredux.mobile.ui.components.nxNameTailWidthPx
 import com.nxredux.mobile.ui.components.rememberItemTaps
 import com.nxredux.mobile.ui.components.rememberShownPosition
 import com.nxredux.mobile.ui.components.selectionNow
+import com.nxredux.mobile.ui.components.tail
 import com.nxredux.mobile.ui.games.ellipsizedToFit
 import com.nxredux.mobile.ui.pad.NxButton
 import com.nxredux.mobile.ui.theme.LocalNxColors
@@ -363,12 +366,12 @@ private class MinimalMotion(val others: () -> Float, val selection: () -> Float,
  */
 private class MinimalTexts(
     private val names: List<NxRow>, private val measurer: TextMeasurer, private val solid: TextStyle, private val rowW: Int,
-    private val tagWidths: Map<String, Int>,
+    private val tailWidths: Map<NxNameTail, Int>,
 ) {
     private val cuts = arrayOfNulls<String>(names.size)
     private val texts = arrayOfNulls<AnnotatedString>(names.size)
 
-    fun text(i: Int): AnnotatedString = texts[i] ?: minimalText(cut(i), names[i].tag).also { texts[i] = it }
+    fun text(i: Int): AnnotatedString = texts[i] ?: minimalText(cut(i), names[i].tail).also { texts[i] = it }
 
     /** The width of the name before its tag as [text] draws it, px: with its ellipsis when it is cut. */
     fun nameWidth(i: Int): Int = width(cut(i))
@@ -379,8 +382,8 @@ private class MinimalTexts(
     private fun width(s: String) = measurer.measure(s, solid, maxLines = 1, softWrap = false).size.width
 
     private fun cut(row: NxRow): String {
-        val tag = row.tag ?: return row.label
-        val room = rowW - tagWidths.getValue(tag) - width(" ")
+        val tail = row.tail ?: return row.label
+        val room = rowW - tailWidths.getValue(tail) - width(" ")
         return if (width(row.label) <= room) row.label else ellipsizedToFit(row.label, row.label.length) { width(it) <= room }
     }
 }
@@ -459,15 +462,15 @@ private fun MinimalNames(
     val tagRow = nxTagRowHeight(solid, density)
     val tagSize = nxTagSize(tagRow)
     val lead = (with(density) { tagSize.gap.toPx() } - space).coerceAtLeast(0f)   // a name whose space is wider keeps the pill's whole room
-    val tagWidths = remember(names, font, density, lead, tagSize) {
-        names.mapNotNull { it.tag }.distinct().associateWith { tag -> (nxTagWidthPx(tag, measurer, font, density, tagSize) + lead).roundToInt() }
+    val tailWidths = remember(names, solid, font, density, lead, tagSize) {
+        names.mapNotNull { it.tail }.distinct().associateWith { t -> (nxNameTailWidthPx(t, solid.fontSize, measurer, font, density, tagSize) + lead).roundToInt() }
     }
-    val placeholders = remember(tagWidths, tagSize) {
-        tagWidths.mapValues { (_, w) -> nxTagPlaceholder(w, tagSize, density, PlaceholderVerticalAlign.AboveBaseline) }
+    val placeholders = remember(tailWidths, tagSize) {
+        tailWidths.mapValues { (_, w) -> nxTagPlaceholder(w, tagSize, density, PlaceholderVerticalAlign.AboveBaseline) }
     }
     // The tag's centre from the placeholder's (half its height over the baseline) down to the x-height's middle.
     val tagDrop = with(density) { (tagSize.height / 2).toPx() } - with(density) { size.dp.toPx() } * MINIMAL_X_HEIGHT / 2
-    val texts = remember(names, rowW, solid, tagWidths) { MinimalTexts(names, measurer, solid, rowW, tagWidths) }
+    val texts = remember(names, rowW, solid, tailWidths) { MinimalTexts(names, measurer, solid, rowW, tailWidths) }
     val nameW = with(density) { rowW.toDp() }   // every name drawn at the width it was cut to
     // The names below make room for the selection's grow (it grows down from its top: [MINIMAL_SELECTED_SCALE] of a row,
     // by its fill), so the gap under it matches the others.
@@ -548,20 +551,22 @@ private fun MinimalNames(
                     .pointerInput(i) { detectTapGestures(onTap = { taps.tap(i) }, onLongPress = { taps.longPress(i) }) },
                 contentAlignment = Alignment.TopStart,
             ) {
-                val tag = row.tag
+                val tail = row.tail
                 // The tag, drawn with the outline and with the solid name, so it fades with its row; it keeps its
                 // size while the selected name grows (the row's scale undone round its centre). Grey with the outlined
                 // name and in the accent with the solid one, so its colour crosses over as the name's does.
-                fun badge(kind: NxTagKind) = tag?.let {
-                    mapOf(MINIMAL_TAG_INLINE to InlineTextContent(placeholders.getValue(it)) {
+                fun badge(kind: NxTagKind, ink: Color, line: Dp? = null) = tail?.let {
+                    mapOf(MINIMAL_TAG_INLINE to InlineTextContent(placeholders.getValue(tail)) {
                         Box(Modifier.fillMaxSize(), contentAlignment = Alignment.CenterEnd) {
-                            NxTagPill(it, kind = kind, rowHeight = tagRow, modifier = Modifier.graphicsLayer { val k = 1f / (1f + (MINIMAL_SELECTED_SCALE - 1f) * fill(i)); scaleX = k; scaleY = k; translationY = tagDrop })
+                            NxNameTailRow(tail, solid.fontSize, ink, Modifier.graphicsLayer { val k = 1f / (1f + (MINIMAL_SELECTED_SCALE - 1f) * fill(i)); scaleX = k; scaleY = k; translationY = tagDrop }, line) { tag ->
+                                NxTagPill(tag, kind = kind, rowHeight = tagRow)
+                            }
                         }
                     })
                 }.orEmpty()
                 // The outline, fading out as the solid name fades in over it.
                 Box(Modifier.graphicsLayer { alpha = 1f - fill(i); compositingStrategy = CompositingStrategy.ModulateAlpha }) {
-                    MinimalName(text, outline, nameW, badge(minimalTagKind(solid = false)), slide = false)
+                    MinimalName(text, outline, nameW, badge(minimalTagKind(solid = false), colors.main, MINIMAL_STROKE.dp), slide = false)
                 }
                 if (solidToo) {
                     // The selected name as drawn (its own box, at the text's left): where B's morph lands and where a folder's
@@ -575,10 +580,10 @@ private fun MinimalNames(
                     ) {
                         // The name alone slides, in the width it was cut to, so its tag stays in view and in place.
                         val slide = lit && slides
-                        val solidBadge = badge(minimalTagKind(solid = true))
-                        if (slide && tag != null) Row {
+                        val solidBadge = badge(minimalTagKind(solid = true), solid.color)
+                        if (slide && tail != null) Row {
                             MinimalName(minimalText(row.label, null), solid, with(density) { texts.nameWidth(i).toDp() }, emptyMap(), slide = true)
-                            MinimalName(minimalText("", tag), solid, nameW, solidBadge, slide = false)
+                            MinimalName(minimalText("", tail), solid, nameW, solidBadge, slide = false)
                         } else MinimalName(if (slide) minimalText(row.label, null) else text, solid, nameW, solidBadge, slide)
                     }
                 }
@@ -637,10 +642,10 @@ private fun minimalEdgeMask(top: Float, bottom: Float, fade: Float, height: Floa
     return Brush.verticalGradient(*all.toTypedArray(), startY = 0f, endY = height)
 }
 
-/** A name ([label]) with its [tag]'s inline placeholder after it and a space, when it has a tag. */
-private fun minimalText(label: String, tag: String?): AnnotatedString = buildAnnotatedString {
+/** A name ([label]) with its [tail]'s inline placeholder after it and a space, when it has one. */
+private fun minimalText(label: String, tail: NxNameTail?): AnnotatedString = buildAnnotatedString {
     append(label)
-    tag?.let { append(" "); appendInlineContent(MINIMAL_TAG_INLINE, it) }
+    tail?.let { append(" "); appendInlineContent(MINIMAL_TAG_INLINE, it.words) }
 }
 
 /**

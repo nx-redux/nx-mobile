@@ -1,5 +1,7 @@
 package com.nxredux.mobile.storage
 
+import com.nxredux.mobile.library.GameMarks
+
 /**
  * The app's nx-redux user data (recents, pins, hidden games, save-slot markers), implemented per platform over the data root.
  *
@@ -20,6 +22,10 @@ interface UserDataStore {
     /** `badges.txt`: each game's own badge choice by game path ([com.nxredux.mobile.library.GameBadges.parse]). */
     suspend fun readBadges(): Map<String, String> = emptyMap()
     suspend fun writeBadges(choices: Map<String, String>): Boolean = true
+
+    /** `marks.txt`: the games marked favourite or finished, by game path ([GameMarks.parse]). */
+    suspend fun readMarks(): Map<String, GameMarks> = emptyMap()
+    suspend fun writeMarks(marks: Map<String, GameMarks>): Boolean = true
     /** From `<rom.ext>.txt` / `<rom.ext>.<slot>.bmp` (PNG data; older files BMP) in the state folder of [tag]'s own emulator ([NxPaths.statesDir]). */
     suspend fun resumeInfo(tag: String, fileName: String): ResumeInfo
     /**

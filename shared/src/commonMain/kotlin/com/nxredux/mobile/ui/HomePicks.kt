@@ -21,6 +21,7 @@ private typealias PickKey = Pair<String, String>
 internal class HomePicks(library: List<Listed>, day: Long) {
     private val keys: Map<String, PickKey> = library.associate { it.game.path to (CoreRegistry.consoleTag(it.system.tag) to titleKey(it.game.shownName)) }
     private val best: Map<PickKey, Listed>
+    private val finished: Set<PickKey> = library.filter { it.game.marks.finished }.mapTo(HashSet()) { keys.getValue(it.game.path) }
 
     init {
         val pool = LinkedHashMap<PickKey, Listed>()
@@ -33,9 +34,9 @@ internal class HomePicks(library: List<Listed>, day: Long) {
         best = (loved + others).associate { it.key to it.value }
     }
 
-    /** The games but those of [taken] (paths), nor another copy of one: a played game's other region is not suggested. */
+    /** The games but those of [taken] (paths), nor a finished game, nor another copy of either: a played game's other region is not suggested. */
     fun without(taken: Set<String>): List<Listed> {
-        val gone = taken.mapNotNullTo(HashSet(), keys::get)
+        val gone = taken.mapNotNullTo(HashSet(finished), keys::get)
         return best.entries.filter { it.key !in gone }.map { it.value }
     }
 }

@@ -1,6 +1,7 @@
 package com.nxredux.mobile.ui
 
 import com.nxredux.mobile.library.GameEntry
+import com.nxredux.mobile.library.GameMarks
 import com.nxredux.mobile.library.SystemFolder
 import com.nxredux.mobile.library.path
 import com.nxredux.mobile.runner.ContentRef
@@ -33,6 +34,12 @@ class HomePicksTest {
     @Test fun aTakenGameAndItsOtherCopiesAreLeftOut() {
         val lib = listOf(g("Metroid Fusion (USA)"), g("Metroid Fusion (Europe)", art = true), g("Golden Sun (USA)"), g("Other"))
         assertEquals(listOf("Golden Sun", "Other"), names(picksOf(lib, 1, setOf(lib[0].game.path))))
+    }
+    // Taken out after the day's order is made, so marking one game does not change the other suggestions.
+    @Test fun aFinishedGameAndItsOtherCopiesAreLeftOutAndTheRestKeepTheirOrder() {
+        val lib = (1..10).map { g("Game $it") } + g("Game 3 (Europe)")
+        val done = lib.map { if (it.game.shownName == "Game 3" && "Europe" !in it.game.fileName) it.copy(game = it.game.copy(marks = GameMarks(finished = true))) else it }
+        assertEquals(names(picksOf(lib, 7)) - "Game 3", names(picksOf(done, 7)))
     }
     @Test fun theOrderHoldsForTheDay() {
         val lib = (1..30).map { g("Game $it") }

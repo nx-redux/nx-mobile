@@ -1,6 +1,7 @@
 package com.nxredux.mobile.ui
 
 import com.nxredux.mobile.library.GameEntry
+import com.nxredux.mobile.library.GameMarks
 import com.nxredux.mobile.library.SystemFolder
 import com.nxredux.mobile.library.matches
 import com.nxredux.mobile.library.path
@@ -56,6 +57,9 @@ val ListSource.searchable: Boolean get() = base != ListSource.Hidden && base != 
 data class Listed(val system: SystemFolder, val game: GameEntry, val label: String? = null) {
     val shown: String get() = label ?: game.shownName
 }
+
+/** What Home draws of a game's marks: the heart alone. A finished game is there only because it was played or pinned again. */
+internal val Listed.homeMarks: GameMarks get() = game.marks.copy(finished = false)
 
 /** One item of a main menu tab ([MenuTab]). */
 sealed interface MainRow {

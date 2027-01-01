@@ -1,6 +1,7 @@
 package com.nxredux.mobile.ui
 
 import com.nxredux.mobile.library.GameEntry
+import com.nxredux.mobile.library.GameMarks
 import com.nxredux.mobile.library.SystemFolder
 import com.nxredux.mobile.runner.ContentRef
 import com.nxredux.mobile.storage.ResumeInfo
@@ -33,6 +34,13 @@ class HomeListRowsTest {
         val plain = homeListRows(home, badges = false)
         assertEquals(listOf("Continue") + List(home.size - 1) { null }, plain.map { it.tag })
         assertEquals(rows.map { it.label }, plain.map { it.label })
+    }
+
+    // A finished game is on Home only once it is played again, so its check is not shown there.
+    @Test fun home_shows_a_favourites_heart_and_no_check() {
+        val both = a.copy(game = a.game.copy(marks = GameMarks(favourite = true, finished = true)))
+        val rows = homeListRows(listOf(MainRow.Continue(both, ResumeInfo.NONE), MainRow.Pin(both), MainRow.Shelf(both, HomeShelf.RECENT)), badges = false)
+        assertEquals(List(3) { GameMarks(favourite = true) }, rows.map { it.marks })
     }
 
     @Test fun the_viewport_holds_whole_rows() {

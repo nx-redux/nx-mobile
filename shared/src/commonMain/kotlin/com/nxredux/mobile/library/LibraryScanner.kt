@@ -76,9 +76,10 @@ data class GameEntry(
     val badge: String? = null,            // the pill by its name ([IndexedGame.shownBadge])
     val msuSet: String? = null,           // its MSU set's kind, whose files go where it goes ([IndexedGame.badge])
     val badgeChoice: String? = null,      // its own badge choice; null is Auto ([IndexedGame.badgeChoice])
+    val marks: GameMarks = GameMarks.NONE, // marks.txt's, never in the index
 )
 
-/** The game's line in recent.txt, shortcuts.txt, hidden.txt and collection files. */
+/** The game's line in recent.txt, shortcuts.txt, hidden.txt, marks.txt and collection files. */
 val GameEntry.path: String get() = GamePath.of(GameRef(sourceId, relativeDir, fileName))
 
 /** Every line that opens this game: its [path] and its hidden copies' ([GameEntry.hiddenCopies]). */

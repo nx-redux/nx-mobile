@@ -1,5 +1,6 @@
 package com.nxredux.mobile.ui.layouts
 
+import com.nxredux.mobile.library.GameMarks
 import com.nxredux.mobile.library.path
 import com.nxredux.mobile.scraper.StoredGameInfo
 import com.nxredux.mobile.settings.GridArt
@@ -13,6 +14,7 @@ import com.nxredux.mobile.ui.TOOL_APPS_GAP
 import com.nxredux.mobile.ui.TileFit
 import com.nxredux.mobile.ui.components.HOME_RING_OUT
 import com.nxredux.mobile.ui.components.InView
+import com.nxredux.mobile.ui.components.NxArtMarks
 import com.nxredux.mobile.ui.components.nxPageInset
 import com.nxredux.mobile.ui.components.nxTileFrame
 import com.nxredux.mobile.ui.components.nxTileGround
@@ -114,8 +116,8 @@ internal fun GamesGridScreen(
         ) { i, lit, focused, at ->
             val entry = entries[i]
             val tint = homeArtTint(mode, lit, focused)
-            if (art == GridArt.LANDSCAPE) LandscapeGameTile(entry, lit, tint, at)
-            else HomeGameTile(remember(entry, portrait) { gameTilePictures(entry, portrait) }, lit, tint, instant = false, modifier = at)
+            if (art == GridArt.LANDSCAPE) LandscapeGameTile(entry, lit, tint, at, entry.game.marks)
+            else HomeGameTile(remember(entry, portrait) { gameTilePictures(entry, portrait) }, lit, tint, instant = false, modifier = at, marks = entry.game.marks)
         }
         if (tv) entries.getOrNull(selection())?.let { TabletGameDetails(it, tablet, u) }
         else GamesTopBlock(entries, selection, line, place, u, console, nameShown, consoleShown)
@@ -227,7 +229,7 @@ internal fun UnitTileGrid(
 }
 
 @Composable
-internal fun LandscapeGameTile(entry: Listed, selected: Boolean, tint: ArtTint, modifier: Modifier) {
+internal fun LandscapeGameTile(entry: Listed, selected: Boolean, tint: ArtTint, modifier: Modifier, marks: GameMarks) {
     var failed by remember(entry) { mutableStateOf(emptySet<String>()) }
     val art = gridLandscapeArt(entry, failed)
     Box(modifier.nxTileFrame(selected)) {
@@ -242,6 +244,7 @@ internal fun LandscapeGameTile(entry: Listed, selected: Boolean, tint: ArtTint, 
                     onState = { if (it is AsyncImagePainter.State.Error) failed = failed + art.url },
                 )
             }
+            NxArtMarks(marks, Modifier.align(Alignment.TopEnd))
         }
     }
 }

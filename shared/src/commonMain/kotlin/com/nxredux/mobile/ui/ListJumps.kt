@@ -20,11 +20,11 @@ object ListJumps {
     /**
      * The row a letter jump back ([dir] -1) or on (+1) lands on from [index] in [names] (the rows' shown names, in list
      * order): the first row of the previous or next run of one [group], from anywhere in the run. Past the first or
-     * last run it stays.
+     * last run it stays. The [lead] rows (the favourites) are one run of their own, whatever their letters.
      */
-    fun letter(names: List<String>, index: Int, dir: Int): Int {
+    fun letter(names: List<String>, index: Int, dir: Int, lead: IntRange = IntRange.EMPTY): Int {
         if (index !in names.indices) return index
-        val starts = names.indices.filter { it == 0 || group(names[it]) != group(names[it - 1]) }
+        val starts = names.indices.filter { it == 0 || if (it in lead) it == lead.first else it - 1 in lead || group(names[it]) != group(names[it - 1]) }
         val run = starts.indexOfLast { it <= index }
         return starts.getOrNull(run + dir) ?: index
     }

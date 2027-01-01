@@ -34,6 +34,8 @@ data class NxColors(
     val optionBar: Color = Color(0xFF006666),
     val success: Color = Color(0xFF82DC82),     // a good state line (unlocked): NX Redux {130,220,130}
     val warning: Color = Color(0xFFFFC850),     // an attention state line (pending): NX Redux {255,200,80}
+    /** A favourite's heart on its picture: soft, as the full red says something is wrong. */
+    val favourite: Color = Color(0xFFFF5A6E),
     // Darker so they read on the accent (every accent is light, its text black).
     val successOnAccent: Color = Color(0xFF237A2E),   // [success] on the accent
     val warningOnAccent: Color = Color(0xFF9A6500),   // [warning] on the accent

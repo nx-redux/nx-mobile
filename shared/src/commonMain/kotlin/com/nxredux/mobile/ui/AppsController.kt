@@ -4,6 +4,8 @@ import com.nxredux.mobile.launcher.AppIcons
 import com.nxredux.mobile.launcher.AppLauncher
 import com.nxredux.mobile.launcher.InstalledApp
 import com.nxredux.mobile.library.GameEntry
+import com.nxredux.mobile.storage.GameRef
+import com.nxredux.mobile.library.GameMarks
 import com.nxredux.mobile.library.SystemFolder
 import com.nxredux.mobile.runner.ContentRef
 import com.nxredux.mobile.scraper.AndroidArtStore
@@ -268,10 +270,12 @@ internal fun androidGamesAskFor(installed: List<InstalledApp>): AndroidGamesAsk?
 /**
  * The Android games console for [apps] (the console's members, [androidConsoleMembers]): a synthetic [SystemFolder]
  * with no core, each app a [GameEntry] whose file name is the app id and whose shown name is its rename in [names] (by
- * app id), else its label, sorted by shown name, with its art from [store] ([AndroidArtStore.art]). Null with no app:
+ * app id), else its label, sorted by shown name, with its [marks] by game path and its art from [store] ([AndroidArtStore.art]). Null with no app:
  * the console is hidden.
  */
-internal fun androidConsoleOf(apps: List<InstalledApp>, store: AndroidArtStore?, names: Map<String, String> = emptyMap()): SystemFolder? {
+internal fun androidConsoleOf(
+    apps: List<InstalledApp>, store: AndroidArtStore?, names: Map<String, String> = emptyMap(), marks: Map<String, GameMarks> = emptyMap(),
+): SystemFolder? {
     if (apps.isEmpty()) return null
     val games = apps.map { a ->
         GameEntry(
@@ -281,6 +285,7 @@ internal fun androidConsoleOf(apps: List<InstalledApp>, store: AndroidArtStore?,
             squareRef = store?.art(a.id, ArtSlot.SQUARE), landscapeRef = store?.art(a.id, ArtSlot.LANDSCAPE),
             portraitRef = store?.art(a.id, ArtSlot.PORTRAIT), heroRef = store?.art(a.id, ArtSlot.HERO),
             folder = ContentRef("app:"), sourceId = GamePath.ANDROID, relativeDir = "",
+            marks = marks[GamePath.of(GameRef(GamePath.ANDROID, "", a.id))] ?: GameMarks.NONE,
         )
     }.sortedBy { it.shownName.lowercase() }
     return SystemFolder("Android", ANDROID_TAG, null, games, android = true)
