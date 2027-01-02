@@ -98,7 +98,8 @@ object ArtworkService {
         val errors = CoroutineExceptionHandler { _, e -> NxLog.e(TAG, "artwork task failed (${e::class.java.simpleName})") }
         val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default + errors)
         return ArtworkController(relay, factory, credentials, runner, scope, work = Dispatchers.Default,
-            optionCache = AndroidArtOptionCache(app))
+            optionCache = AndroidArtOptionCache(app),
+            onFailure = { t -> failureTrace(t).forEach { NxLog.e(TAG, "fetch paused: $it") } })
     }
 }
 
