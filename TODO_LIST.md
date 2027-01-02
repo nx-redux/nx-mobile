@@ -38,6 +38,7 @@ Changed:
 - Home as a List or Minimal has a badge on Continue alone; Recent, Try this, New and App are back with Layouts → Home → Show badge.
 - On a tablet or an unfolded phone every Carousel runs across: Vertical is offered on small screens only.
 - Home's This month, pinned apps and All games cards are dark grey in the Grid and the Carousel, no longer black.
+- Consoles, Collections and Apps as a Grid: every logo, name and icon is at full brightness, selected or not (#456).
 - Home's Most played card is gone. Game Tracker still has the month's most played games.
 - Save and Load touch buttons are off by default: set them in Controls → Shortcuts.
 - First setup makes the NXRedux folder itself on the storage picked; Bring your saves opens on Skip.
@@ -282,7 +283,8 @@ on the Nova before the review's fixes.
 - [ ] Two screens: Home's tab row with HOME in it, the other tabs' without it, and a Grid with its details on the top screen.
 - [ ] A library of thousands of games on the perf build (ui_bench): the Games Grid scrolls without a hitch, flicked and held.
 - [ ] Minimal: a console's name still flies to its list's title, and back.
-- [ ] Docs: the tab row without HOME (and how to go back to Home), the pictures of the Games, Consoles and Apps pages,
+- [ ] Docs: the tab row without HOME (and how to go back to Home), the pictures of the Games, Consoles and Apps pages
+      (the Grid's marks at full brightness too),
       and Home's pictures: only Continue shows the save's picture.
 
 ## Pinned tools with the games, Carousel text (feat/pinned-tools-group): checks and docs owed

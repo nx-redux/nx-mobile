@@ -314,7 +314,8 @@ stretched to the width and never smaller on a small screen (so the Fold cover up
 ([toolsColumns]; more tools than fit: every column that fits, the rest scrolls), the block centred across ([toolsGridUnits]) and, when it fits, from top to bottom ([ListGridPlan]), the line saying the tool's place ("3 / 15"). The game lists keep their
 game name line, on two lines on every screen (44 tall, the grid 20 lower; on a small screen 40 and 16, [homeDetailsHeight]): the name and its place ("4 / 298"; the Games tab only, a console or collection list has it in its top row), then
 the console (the Games tab's) and the stats. Every tab's grid wraps UP from its top row to the bottom row on a fresh press; a held key stops at the edge. A selected tile is ringed as Home's (3
-black then 2 accent outside it), its logo, name or icon brightening from dim to full, never tinted the accent.
+black then 2 accent outside it), its logo, name or icon never tinted the accent. Consoles', Collections' and Apps' logos, names and icons
+are at full brightness, selected or not: the ring shows the selection.
 
 The Layout panel lists the layouts by name: Carousel, Grid, List, Minimal (Carousel vertical after Carousel where a tab
 turns). Its Art type rows (and Settings → Layouts') offer only the art types whose art is fetched (Apps →
