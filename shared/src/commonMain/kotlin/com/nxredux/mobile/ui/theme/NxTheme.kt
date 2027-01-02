@@ -60,7 +60,7 @@ data class NxColors(
     // In the body, not a constructor default: it follows [onAccent] and cannot drift from it.
     val onAccentMuted: Color = onAccent.copy(alpha = 0.55f)   // a row's secondary text on the accent
 
-    /** Unselected tab words, the top-right icons and an unselected Grid tile's name: the [main] ink at 38%. */
+    /** Unselected tab words and the top-right icons: the [main] ink at 38%. */
     val inkDim: Color = main.copy(alpha = 0.38f)
     /**
      * A two-pane word list's open word while the other pane has the focus (the in-game menu's "Options ›", Settings'

@@ -11,7 +11,6 @@ import com.nxredux.mobile.ui.components.ToolIcon
 import com.nxredux.mobile.ui.components.ToolIconOriginal
 import com.nxredux.mobile.ui.components.appIconOriginal
 import com.nxredux.mobile.ui.components.ditheredVerticalGradient
-import com.nxredux.mobile.ui.components.drawFitTinted
 import com.nxredux.mobile.ui.components.nxListLabel
 import com.nxredux.mobile.ui.components.nxTileFrame
 import com.nxredux.mobile.ui.layouts.LocalUnselectedArt
@@ -22,6 +21,7 @@ import com.nxredux.mobile.ui.theme.LocalNxColors
 import com.nxredux.mobile.ui.theme.LocalNxFont
 import com.nxredux.mobile.ui.theme.NxTextSizes
 import coil3.compose.AsyncImage
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.draw.clip
@@ -46,13 +46,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.ColorProducer
-import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.role
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.rememberTextMeasurer
@@ -67,11 +62,9 @@ import kotlin.math.sqrt
  * The main menu's Consoles, Collections and Apps tabs in the Grid style: each tile its mark on the ground (a console's
  * logo, a collection's name, a tool's icon) inside the tile's hairline, no plate; the selected one ringed ([nxTileFrame]).
  * Every logo fills the same optical area ([consoleLogoBox]), so a thin wordmark and a two-line logo read at one weight.
- * Unselected logos are the ink at [CONSOLE_DIM_ALPHA]; the selected one is the accent; the selection eases in
- * ([MenuMarkCell]).
+ * Every logo, name and icon is the full ink, selected or not (the ring shows the selection), so none reads as switched
+ * off; only a collection's pictures grey ([CollectionPicturesTile]).
  */
-
-private const val CONSOLE_DIM_ALPHA = 0.42f   // role: an unselected console logo
 
 /** A logo's optical area, as a share of its cell's, and the most of the cell's width and height it may take. */
 private const val CONSOLE_LOGO_AREA = 0.15f
@@ -99,29 +92,23 @@ internal fun consoleLogoBox(aspect: Float, cellW: Float, cellH: Float): Pair<Flo
  * One main menu tile in the Grid, [cellW] × [cellH] dp, as its mark on the ground in the tile's hairline (no plate): a
  * console's logo ([consoleLogoBox]) or, without one, its name; a collection's name; a tool's icon alone (its name in the
  * Grid's title, [gridTitle]).
- * The mark is the ink at [CONSOLE_DIM_ALPHA], easing to full as it is selected ([lit]), in the tile's centre; the
- * selection ringed as every tile's ([nxTileFrame]); no game count (it is in the Grid's name line).
+ * The mark is in the tile's centre, the selected tile ([lit]) ringed as every tile's ([nxTileFrame]); no game count (it
+ * is in the Grid's name line).
  */
 @Composable
 internal fun MenuMarkCell(tile: GridTile, lit: Boolean, cellW: Float, cellH: Float, modifier: Modifier = Modifier, focused: Boolean = true) {
     // A collection with games: its first games' pictures ([CollectionPicturesTile]).
     if (tile is GridTile.Collection && tile.previews.isNotEmpty()) return CollectionPicturesTile(tile, lit, focused, modifier)
     if (tile is GridTile.Tool) {
-        // App icons Original: an app's own colours, which cannot take the accent, so its ink is only its fallback glyph's.
-        if (appIconOriginal(LocalAppIconStyle.current, tile.appId)) {
-            ToolTileCell(lit, cellW, modifier) { m, ink -> ToolIconOriginal(tile.icon, tile.appId, ink, m) }
-        } else ToolTileCell(lit, cellW, modifier) { m, ink -> ToolIcon(tile.icon, tile.appId, ink, m, whole = true) }
+        val original = appIconOriginal(LocalAppIconStyle.current, tile.appId)
+        ToolTileCell(lit, cellW, modifier) { m, ink ->
+            if (original) ToolIconOriginal(tile.icon, tile.appId, ink, m) else ToolIcon(tile.icon, tile.appId, ink, m)
+        }
         return
     }
     val colors = LocalNxColors.current
-    val litness = nxLitness(lit)
-    val main = colors.main
-    val dim = main.copy(alpha = CONSOLE_DIM_ALPHA)   // role: an unselected console logo
-    // Read while drawing, so the ease redraws the mark without recomposing the tile.
-    val ink = remember(litness, main, dim) { { lerp(dim, main, litness()) } }
-    val inkOf = remember(ink) { ColorProducer { ink() } }
     // A name broken only between words ([markNameLines]), each line on its own: one wider than the tile ends in "…".
-    val nameStyle = TextStyle(fontFamily = LocalNxFont.current, fontWeight = FontWeight.SemiBold, fontSize = nxListLabel(), textAlign = TextAlign.Center)
+    val nameStyle = TextStyle(fontFamily = LocalNxFont.current, fontWeight = FontWeight.SemiBold, fontSize = nxListLabel(), textAlign = TextAlign.Center, color = colors.main)
     val measurer = rememberTextMeasurer()
     @Composable fun name(text: String) = BoxWithConstraints(Modifier.fillMaxWidth().padding(horizontal = MARK_NAME_INSET)) {
         val width = constraints.maxWidth
@@ -129,7 +116,7 @@ internal fun MenuMarkCell(tile: GridTile, lit: Boolean, cellW: Float, cellH: Flo
             markNameLines(text, MARK_NAME_LINES) { measurer.measure(it, nameStyle, softWrap = false, maxLines = 1).size.width <= width }
         }
         Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
-            lines.forEach { BasicText(it, style = nameStyle, maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis, color = inkOf) }
+            lines.forEach { BasicText(it, style = nameStyle, maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis) }
         }
     }
     Column(
@@ -139,7 +126,7 @@ internal fun MenuMarkCell(tile: GridTile, lit: Boolean, cellW: Float, cellH: Flo
         when (tile) {
             is GridTile.Logo -> tile.res?.let { res ->
                 val (w, h) = consoleLogoBox(logoAspect(res) ?: 0.3f, cellW, cellH)
-                Box(Modifier.size(w.dp, h.dp).semantics { contentDescription = tile.name; role = Role.Image }.drawFitTinted(painterResource(res), ink, whole = true))
+                Image(painterResource(res), tile.name, Modifier.size(w.dp, h.dp), colorFilter = ColorFilter.tint(colors.main))
             } ?: name(tile.name)
             is GridTile.Collection -> name(tile.name)
             is GridTile.Tool -> Unit   // [ToolTileCell], above
@@ -149,25 +136,20 @@ internal fun MenuMarkCell(tile: GridTile, lit: Boolean, cellW: Float, cellH: Flo
 }
 
 /**
- * The Tools grid's tile, [cellW] dp wide: [mark] (drawn in the modifier and the ink it is given, read while drawing)
- * alone in its middle, in the tile's hairline (the selected tool's name is in the page's title, [gridTitle]);
- * the ink eases to full as it is [lit], the lit tile ringed in the accent ([nxTileFrame]).
+ * The Apps grid's tile, [cellW] dp wide: [mark] (drawn in the modifier and the ink it is given) alone in its middle, in
+ * the tile's hairline (the selected tool's name is in the page's title, [gridTitle]); the [lit] tile ringed in the accent
+ * ([nxTileFrame]).
  */
 @Composable
-internal fun ToolTileCell(lit: Boolean, cellW: Float, modifier: Modifier = Modifier, mark: @Composable (Modifier, () -> Color) -> Unit) {
+internal fun ToolTileCell(lit: Boolean, cellW: Float, modifier: Modifier = Modifier, mark: @Composable (Modifier, Color) -> Unit) {
     val colors = LocalNxColors.current
-    val litness = nxLitness(lit)
-    val main = colors.main
-    val dim = main.copy(alpha = CONSOLE_DIM_ALPHA)   // role: an unselected tool tile's mark
-    // Read while drawing, so the ease redraws the mark without recomposing the tile.
-    val ink = remember(litness, main, dim) { { lerp(dim, main, litness()) } }
     Box(
         modifier.fillMaxSize().nxTileFrame(lit, ringGround = colors.background).padding(TOOL_TILE_PAD_V.dp),
         contentAlignment = Alignment.Center,
     ) {
         // A tile short of its height (a skin's glass) shrinks the icon to fit.
         val icon = min(cellW * TOOL_APPS_ICON_SHARE, TOOL_APPS_ICON_MAX).dp
-        mark(Modifier.sizeIn(maxWidth = icon, maxHeight = icon).aspectRatio(1f, matchHeightConstraintsFirst = true), ink)
+        mark(Modifier.sizeIn(maxWidth = icon, maxHeight = icon).aspectRatio(1f, matchHeightConstraintsFirst = true), colors.main)
     }
 }
 
