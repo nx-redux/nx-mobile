@@ -47,6 +47,7 @@ class ArtworkControllerTest {
         val art = FakeArtStore()
         var androidRefreshed = 0
         val cache = FakeOptionCache()
+        val failures = ArrayList<Throwable>()
         val controller = ArtworkController(
             host,
             { auth, onArt, onWritten, _, logged, onOptions, picked ->
@@ -55,7 +56,7 @@ class ArtworkControllerTest {
                     art, { androidRefreshed++ }, more, logged, onOptions, picked, extras = extras, pixels = pixels, infoFiles = MemoryPrivateFiles(),
                 )
             },
-            creds, runner, scope, clock = jobClock, optionCache = cache,
+            creds, runner, scope, clock = jobClock, optionCache = cache, onFailure = { failures += it },
         )
 
         /** [games]' info remembered as ScreenScraper's misses, so a game with its art is missing no details. */
@@ -1167,7 +1168,8 @@ class ArtworkControllerTest {
         advanceUntilIdle()
         val s = rig.controller.state.value
         assertEquals(JobPhase.PAUSED, s.phase)
-        assertEquals(ScrapeEngine.FAILED, s.pauseReason)
+        assertEquals("Something went wrong (IllegalStateException)", s.pauseReason)
+        assertEquals(listOf("index update failed"), rig.failures.map { it.message })
         assertEquals(listOf(ItemStatus.SKIPPED, ItemStatus.SKIPPED, ItemStatus.WAITING), s.items.map { it.status })
     }
 
@@ -1233,7 +1235,7 @@ class ArtworkControllerTest {
         advanceUntilIdle()
         val failed = rig.controller.state.value
         assertEquals(JobPhase.PAUSED, failed.phase)
-        assertEquals(ScrapeEngine.FAILED, failed.pauseReason)   // an index update is not the library folder
+        assertTrue(failed.pauseReason!!.startsWith(ScrapeEngine.FAILED))   // an index update is not the library folder
         assertEquals(listOf(tetris.gamePath, zelda.gamePath), failed.items.map { it.gamePath })
         assertEquals(0, rig.http.count("romnom=Zelda.gb"))
 
@@ -1411,7 +1413,8 @@ class ArtworkControllerTest {
         advanceUntilIdle()
         val s = rig.controller.state.value
         assertEquals(JobPhase.PAUSED, s.phase)
-        assertEquals(ScrapeEngine.FAILED, s.pauseReason)
+        assertEquals("Something went wrong (Error)", s.pauseReason)
+        assertEquals(1, rig.failures.size)
         assertEquals(false to null, rig.runner.calls.last())
         rig.host.throwOnApply = { null }
         rig.controller.resume()   // the job was cleared: Resume starts it again

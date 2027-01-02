@@ -58,6 +58,7 @@ Changed:
   with a notice; any other scan only says they are there.
 - Layouts → Button hints Hide is for the main pages only: the apps and NX Settings always show theirs with a controller.
 - Kids Mode: setup asks for notifications when a day has play times; a parent's full menu has one Apps tab.
+- Artwork: a fetch paused with "Something went wrong" names the kind of error, and the Debug log has where it happened.
 - Save states, their pictures and each emulator's settings are kept in one folder per console and emulator (`GBA-mgba`,
   not `MGBA-mgba`); the update moves them, and the `.minui` folder is gone. Device Sync needs the handheld's update of
   the same release.

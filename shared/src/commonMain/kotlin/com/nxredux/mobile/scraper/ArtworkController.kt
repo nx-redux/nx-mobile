@@ -53,6 +53,8 @@ class ArtworkController(
     private val clock: () -> Long = { processStart.elapsedNow().inWholeMilliseconds },
     /** The Change art previews (app-private); none = every preview is downloaded again. */
     private val optionCache: ArtOptionCache = ArtOptionCache.NONE,
+    /** A failure that paused the job as [ScrapeEngine.FAILED], for the log: the pause reason names only its type. */
+    private val onFailure: (Throwable) -> Unit = {},
 ) : ArtOptionsPort {
     companion object {
         const val JOB_FILE = "scrape_job.json"
@@ -376,7 +378,10 @@ class ArtworkController(
             // A host or provider failure outside the engine's handling, or an Error (out of memory): keep the queue,
             // paused, with the job cleared and keep-alive stopped so Resume can start it again. The library folder's
             // write failures are the engine's own pause; anything here is not one of them.
-            val reason = (t as? JobPause)?.reason ?: ScrapeEngine.FAILED
+            val reason = (t as? JobPause)?.reason ?: run {
+                tryOrAny({}) { onFailure(t) }
+                ScrapeEngine.FAILED + (t::class.simpleName?.let { " ($it)" } ?: "")
+            }
             withContext(NonCancellable) {
                 lock.withLock { finishLocked(takeShownLocked().inFlightToWaiting().copy(phase = JobPhase.PAUSED, pauseReason = reason)) }
             }
